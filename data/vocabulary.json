@@ -1,0 +1,22 @@
+[
+  {"id":1,"fr":["école"],"ko":["학교"]},
+  {"id":2,"fr":["apprendre"],"ko":["배우다"], "description":"..."},
+  {"id":3,"fr":["enseigner","donner des cours"],"ko":["가르치다"], "description":"..."},
+  {"id":4,"fr":["rendez-vous","promesse"],"ko":["약속"]},
+  {"id":5,"fr":["écouter","entendre"],"ko":["듣다"]},
+  {"id":6,"fr":["portefeuille"],"ko":["지갑"], "description":"..."},
+  {"id":7,"fr":["souvent"],"ko":["자주"]},
+  {"id":8,"fr":["vent"],"ko":["바람"]},
+  {"id":9,"fr":["seul","tout seul","solitairement"],"ko":["혼자"]},
+  {"id":10,"fr":["jour de la semaine"],"ko":["요일"], "description":"..."},
+  {"id":11,"fr":["emprunter","louer"],"ko":["빌리다"], "description":"..."},
+  {"id":12,"fr":["commencer"],"ko":["시작하다"], "description":"..."},
+  {"id":13,"fr":["être proche","être près"],"ko":["가깝다"], "description":"..."},
+  {"id":14,"fr":["être loin"],"ko":["멀다"], "description":"..."},
+  {"id":15,"fr":["être propre","être net"],"ko":["깨끗하다"], "description":"..."},
+  {"id":16,"fr":["être sale"],"ko":["더럽다"], "description":"..."},
+  {"id":17,"fr":["être calme","être silencieux"],"ko":["조용하다"], "description":"..."},
+  {"id":18,"fr":["dessiner"],"ko":["그리다"], "description":"..."},
+  {"id":19,"fr":["se terminer","prendre fin"],"ko":["끝나다"], "description":"..."},
+  {"id":20,"fr":["terminer","finir"],"ko":["끝내다"], "description":"... quelque chose"}
+]
