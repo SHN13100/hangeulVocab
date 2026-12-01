@@ -18,24 +18,24 @@
   {"id":17,"fr":["être calme","être silencieux"],"ko":["조용하다"]},
   {"id":18,"fr":["dessiner","peindre"],"ko":["그리다"]},
   {"id":19,"fr":["se terminer","prendre fin"],"ko":["끝나다"], "description":"quelque chose ..."},
-  {"id":20,"fr":["terminer","finir"],"ko":["끝내다"], "description":"... quelque chose"}
-  {"id":21,"fr":["tôt"],"ko":["일찍"], "description":"se coucher ..."}
-  {"id":22,"fr":["marcher"],"ko":["겁다"]}
-  {"id":23,"fr":["je marche"],"ko":["걸어요"]}
-  {"id":24,"fr":["dessin","peinture","illustration","image"],"ko":["그림"]}
-  {"id":25,"fr":["sortir","venir vers l'extérieur"],"ko":["나오다"], "descritpion":"on considère le déplacement depuis le point d'arrivée."}
-  {"id":26,"fr":["sortir","aller vers l'extérieur"],"ko":["나가다"], "descritpion":"on considère le déplacement depuis le point de départ."}
-  {"id":27,"fr":["aider","apporter son aide"],"ko":["도와주다"], "descritpion":"insiste sur le service rendu"}
-  {"id":28,"fr":["aider"],"ko":["돕다"]}
-  {"id":29,"fr":["faire","fabriquer"],"ko":["만들다"]}
-  {"id":30,"fr":["demander","poser une question"],"ko":["물어보다"],"description":"on demande une information. Version douce"}
-  {"id":31,"fr":["demander","poser une question"],"ko":["묻다"],"description":"on demande une information. Version brut"}
-  {"id":32,"fr":["souffler"],"ko":["불다"],"description":"le vent, jouer de la flûte"}
-  {"id":33,"fr":["prêter"],"ko":["빌려주다"],"description":"... à quelqu'un"}
-  {"id":34,"fr":["être mauvais","être méchant"],"ko":["나쁘다"],"description":"les temps ou une personne"}
-  {"id":35,"fr":["être chaud","chaleureux","doux"],"ko":["따뜻하다"],"description":"une personne / un lieu ..."}
-  {"id":36,"fr":["avoir chaud","faire chaud"],"ko":["덥다"],"description":"température / ressenti"}
-  {"id":37,"fr":["être chaud","être brulant"],"ko":["뜨겁다"],"description":"au toucher"}
-  {"id":38,"fr":["tout à l'heure","il y a un moment"],"ko":["아까"],"description":"dans le passé proche"}
-  {"id":39,"fr":["tout à l'heure","dans un moment"],"ko":["이따가"],"description":"dans le futur proche (aujourd'hui)"}
+  {"id":20,"fr":["terminer","finir"],"ko":["끝내다"], "description":"... quelque chose"},
+  {"id":21,"fr":["tôt"],"ko":["일찍"], "description":"se coucher ..."},
+  {"id":22,"fr":["marcher"],"ko":["겁다"]},
+  {"id":23,"fr":["je marche"],"ko":["걸어요"]},
+  {"id":24,"fr":["dessin","peinture","illustration","image"],"ko":["그림"]},
+  {"id":25,"fr":["sortir","venir vers l'extérieur"],"ko":["나오다"], "descritpion":"on considère le déplacement depuis le point d'arrivée."},
+  {"id":26,"fr":["sortir","aller vers l'extérieur"],"ko":["나가다"], "descritpion":"on considère le déplacement depuis le point de départ."},
+  {"id":27,"fr":["aider","apporter son aide"],"ko":["도와주다"], "descritpion":"insiste sur le service rendu"},
+  {"id":28,"fr":["aider"],"ko":["돕다"]},
+  {"id":29,"fr":["faire","fabriquer"],"ko":["만들다"]},
+  {"id":30,"fr":["demander","poser une question"],"ko":["물어보다"],"description":"on demande une information. Version douce"},
+  {"id":31,"fr":["demander","poser une question"],"ko":["묻다"],"description":"on demande une information. Version brut"},
+  {"id":32,"fr":["souffler"],"ko":["불다"],"description":"le vent, jouer de la flûte"},
+  {"id":33,"fr":["prêter"],"ko":["빌려주다"],"description":"... à quelqu'un"},
+  {"id":34,"fr":["être mauvais","être méchant"],"ko":["나쁘다"],"description":"les temps ou une personne"},
+  {"id":35,"fr":["être chaud","chaleureux","doux"],"ko":["따뜻하다"],"description":"une personne / un lieu ..."},
+  {"id":36,"fr":["avoir chaud","faire chaud"],"ko":["덥다"],"description":"température / ressenti"},
+  {"id":37,"fr":["être chaud","être brulant"],"ko":["뜨겁다"],"description":"au toucher"},
+  {"id":38,"fr":["tout à l'heure","il y a un moment"],"ko":["아까"],"description":"dans le passé proche"},
+  {"id":39,"fr":["tout à l'heure","dans un moment"],"ko":["이따가"],"description":"dans le futur proche (aujourd'hui)"},
 ]
