@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {migrateProgress} from './progress-migration.js';
+import {Scheduler,score,migrateStats,normalize} from './engine.js';
+import {validateConjugationStats} from './conjugation-training.js';
+import {normalizeText,languageCode} from './languages.js';
+import {setClass} from './class-context.js';
+// Explicit test fixture: no production language defaults.
+setClass({id:1,name:'Test',l1:{name:'Français',code:'fr',ignoreCase:true,ignoreAccents:true},l2:{name:'Coréen',code:'ko',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:true,revision:true}});
+const words=[{id:4,l1:['fr:promesse','rendez-vous'],l2:['약속']}];
+const session={scheduler:{version:2,queue:[{id:4,lang:'fr'}],pending:[{id:4,lang:'fr',remaining:['rendez-vous'],due:8}],baseCount:4,last:4,position:1},current:{id:4,lang:'fr',variant:'fr:promesse'},answer:'ko:약속',result:{correct:false,points:3},correctCount:4,wrongCount:3};
+const old={version:2,stats:{'4:fr:fr:promesse':{errors:3,streak:1},'4:ko:약속':{errors:2,streak:0}},mode:'conj-fr',sessions:{fr:session},conjugationStats:{'4/2:ko:약속':{errors:4,streak:1}},conjugationSessions:{'conj-fr':{...session,current:{id:'4/2',lang:'fr',variant:'fr:promesse'},scheduler:{...session.scheduler,queue:[{id:'4/2',lang:'fr'}],pending:[],last:'4/2'}},'conj-tense:2':session},selectedTense:2,quizOpen:true};
+const original=JSON.stringify(old), result=migrateProgress(old);
+assert.equal(JSON.stringify(old),original);assert.equal(result.version,3);assert.equal(result.mode,'conj-l1');assert.equal(result.sessions.l1.current.variant,'fr:promesse');assert.equal(result.sessions.l1.answer,'ko:약속');assert.deepEqual(result.sessions.l1.result,session.result);
+assert.deepEqual(result.sessions.l1.scheduler.pending,[{id:4,lang:'l1',remaining:['rendez-vous'],due:8}]);
+const sch=new Scheduler(words,'l1');sch.restore(result.sessions.l1.scheduler);assert.equal(sch.position,1);assert.equal(sch.baseCount,4);assert.equal(sch.pending[0].remaining[0],'rendez-vous');
+assert.deepEqual(score(migrateStats(result.stats,words),4,'l1','fr:promesse'),{errors:3,streak:1});
+assert.deepEqual(score(validateConjugationStats(result.conjugationStats),'4/2','l2','약속'),{errors:4,streak:1});
+assert.equal(result.conjugationSessions['conj-l1'].current.id,'4/2');assert.equal(result.conjugationSessions['conj-tense:2'].current.lang,'l1');
+assert.deepEqual(migrateProgress(result),result);assert.deepEqual(migrateStats(migrateProgress({version:1,stats:{'4:fr':{errors:7,streak:0}}}).stats,words),{'4:l1:fr:promesse':{errors:7,streak:0}});
+assert.throws(()=>migrateProgress({version:2,stats:{'4:fr:x':{},'4:l1:x':{}}}));
+assert.equal(normalize('École','l1'),'ecole');assert.equal(normalize('학교','l2'),'학교');assert.notEqual(normalizeText('año',{code:'es',ignoreCase:true,ignoreAccents:false}),normalizeText('ano',{code:'es',ignoreCase:true,ignoreAccents:false}));assert.equal(languageCode('l2'),'ko');
+console.log('Progression : migration, variantes, rotations et politiques de langue OK');

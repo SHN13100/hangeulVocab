@@ -1,12 +1,25 @@
+import {initPWA} from './pwa.js';
+import {t, plural, rangeLabel, initI18n, applyTranslations, changeUILanguage, uiLanguage} from './i18n.js';
+import {currentClass,setClass,hasFeature,progressKey} from './class-context.js';
+import {loadClasses,loadVocabulary} from './data-service.js';
+import {languageCode,languageName,directionLabel} from './languages.js';
+import {migrateProgress} from './progress-migration.js';
 import {openRevision} from './revision.js';
 import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,trainingTenses,conjugationAnswers,validateConjugationStats,conjugationErrorRows,ConjugationErrorScheduler} from './conjugation-training.js';
-import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, validateExample, getConjugationData} from './conjugation.js';
+import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, getConjugationData} from './conjugation.js';
 import {normalize,other,variants,score,record,Scheduler,migrateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
 const $=id=>document.getElementById(id);
-const STORAGE='hangeul-revision:v1:'+location.pathname.replace(/(?:index\.html)?$/,'');
-let words=[],stats={},mode='fr',scheduler,current,answered=false,correctCount=0,wrongCount=0;
+const LEGACY_STORAGE='hangeul-revision:v1:'+location.pathname.replace(/(?:index\.html)?$/,'');
+const PRE_CLASS_STORAGE=LEGACY_STORAGE.replace(':v1:', ':v2:');
+let STORAGE;
+const enabledTab=tab=>tab==='dictionary'?hasFeature('vocabulary'):tab==='conjugation'?hasFeature('conjugation'):tab==='revision'?hasFeature('revision'):['training','stats'].includes(tab)?hasFeature('vocabulary')||hasFeature('conjugation'):false;
+const enabledMode=m=>hasFeature(isConjugationMode(m)?'conjugation':'vocabulary');
+const firstResource=()=>RESOURCE_TABS.find(enabledTab);
+const firstMode=()=>hasFeature('vocabulary')?'l1':'conj-l1';
+let persistenceBlocked=false;
+let words=[],stats={},mode='l1',scheduler,current,answered=false,correctCount=0,wrongCount=0;
 let sessions={},result=null,activeTab='dictionary',resumeQuiz=false;
-const MODES=['fr','ko','mixed','errors',...CONJ_MODES];
+const MODES=['l1','l2','mixed','errors',...CONJ_MODES];
 let conjugationStats={}, conjugationSessions={}, selectedTense=null, quizWords=[], conjugationData=null;
 const isConj=()=>isConjugationMode(mode);
 const isErrorMode=(m=mode)=>m==='errors'||m==='conj-errors';
@@ -14,7 +27,7 @@ const quizStats=()=>isConj()?conjugationStats:stats;
 const getAnswers=({word,lang,variant})=>mode==='conj-errors'?scheduler.answers({word,lang,variant}):isConj()?conjugationAnswers(quizWords,word,lang,variant):acceptable(words,word,lang,variant);
 const getSession=()=>isConj()?conjugationSessions[sessionKey(mode,selectedTense)]:sessions[mode];
 const makeScheduler=()=>mode==='conj-errors'?new ConjugationErrorScheduler(conjugationData):mode==='errors'?new ErrorScheduler(words):new Scheduler(quizWords,isConj()?directionFor(mode):mode);
-const SAVED_MODES=['fr','ko','mixed'];
+const SAVED_MODES=['l1','l2','mixed'];
 const RESOURCE_TABS=['dictionary','conjugation','revision'];
 const TABS=[...RESOURCE_TABS,'training','stats'];
 let resourceTab='dictionary';
@@ -39,40 +52,41 @@ function snapshotSession(){
 }
 function payload(){
   snapshotSession();
-  return {version:2,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,trainingGroup,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
+  return {version:3,classId:currentClass().id,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,trainingGroup,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
 }
-function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(payload()));}catch{notice('Sauvegarde locale indisponible. Exporte ta progression avant de fermer cette page.');}}
+function persist(){if(persistenceBlocked)return false;try{localStorage.setItem(STORAGE,JSON.stringify(payload()));return true;}catch{notice(t('backup.unavailable'));return false;}}
 function loadProgress(data){
-  if(![1,2].includes(data.version))throw Error('Version de sauvegarde inconnue.');
+  data=migrateProgress(data);
+  if((data.classId??1)!==currentClass().id)throw Error(t('backup.otherClass'));
   const parsed=validStats(data.stats);
   const parsedConjugations=validateConjugationStats(data.conjugationStats);
   stats=parsed;conjugationStats=parsedConjugations;
   conjugationSessions=data.conjugationSessions && typeof data.conjugationSessions==='object' && !Array.isArray(data.conjugationSessions)?data.conjugationSessions:{};
   selectedTense=Number.isSafeInteger(data.selectedTense)?data.selectedTense:null;
-  mode=MODES.includes(data.mode)?data.mode:'fr';
+  mode=MODES.includes(data.mode)&&enabledMode(data.mode)?data.mode:firstMode();
   sessions={};
   for(const m of SAVED_MODES){
     const saved=data.sessions?.[m];
     if(!saved)continue;
     try{
       const test=new Scheduler(words,m);test.restore(saved.scheduler);
-      if(!saved.current || !Number.isSafeInteger(saved.current.id) || !(m==='mixed'?['fr','ko'].includes(saved.current.lang):saved.current.lang===m))throw Error();
+      if(!saved.current || !Number.isSafeInteger(saved.current.id) || !(m==='mixed'?['l1','l2'].includes(saved.current.lang):saved.current.lang===m))throw Error();
       if(![saved.correctCount,saved.wrongCount].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();
       if(typeof saved.answer!=='string')throw Error();
       if(saved.current.variant!==undefined && typeof saved.current.variant!=='string')throw Error();
       if(saved.result!==null && (!saved.result || typeof saved.result.correct!=='boolean' || !Number.isSafeInteger(saved.result.points) || saved.result.points<0))throw Error();
       sessions[m]=saved;
-    }catch{notice('Une session de révision invalide a été ignorée. Les points d’erreur sont conservés.');}
+    }catch{notice(t('backup.invalidSession'));}
   }
-  activeTab=TABS.includes(data.activeTab)?data.activeTab:'dictionary';
-  resourceTab=RESOURCE_TABS.includes(activeTab)?activeTab:RESOURCE_TABS.includes(data.resourceTab)?data.resourceTab:'dictionary';
-  trainingGroup=TRAINING_GROUPS.includes(data.trainingGroup)?data.trainingGroup:groupForMode(mode);
-  resumeQuiz=!isErrorMode() && data.quizOpen===true && !!getSession();
+  activeTab=TABS.includes(data.activeTab)&&enabledTab(data.activeTab)?data.activeTab:firstResource();
+  resourceTab=RESOURCE_TABS.includes(activeTab)?activeTab:RESOURCE_TABS.includes(data.resourceTab)&&enabledTab(data.resourceTab)?data.resourceTab:firstResource();
+  trainingGroup=TRAINING_GROUPS.includes(data.trainingGroup)&&hasFeature(data.trainingGroup)?data.trainingGroup:groupForMode(mode);
+  resumeQuiz=!isErrorMode() && data.quizOpen===true && enabledMode(data.mode) && !!getSession();
 }
-function restore(){try{const raw=localStorage.getItem(STORAGE);if(raw)loadProgress(JSON.parse(raw));}catch{notice('La sauvegarde locale n’a pas pu être lue.');}}
+function restore(){try{const raw=localStorage.getItem(STORAGE)??(currentClass().id===1?(localStorage.getItem(PRE_CLASS_STORAGE)??localStorage.getItem(LEGACY_STORAGE)):null);if(raw)loadProgress(JSON.parse(raw));}catch{persistenceBlocked=true;notice(t('backup.unreadable'));}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function renderTrainingNavigation(){
-  $('training-navigation').hidden=activeTab!=='training';
+  $('training-navigation').hidden=activeTab!=='training'||!(hasFeature('vocabulary')&&hasFeature('conjugation'));
   $('training-vocabulary-modes').hidden=trainingGroup!=='vocabulary';
   $('training-conjugation-modes').hidden=trainingGroup!=='conjugation';
   document.querySelectorAll('nav button').forEach(b=>{
@@ -86,11 +100,12 @@ function show(tab,wordId=null){
   if(tab==='training-vocabulary'||tab==='training-conjugation'){
     if(opening)return;
     const group=tab.slice('training-'.length);
+    if(!hasFeature(group))return;
     if(group!==trainingGroup){persist();trainingGroup=group;resetQuiz();}
     tab='training';
   }
   if(tab==='resources')tab=resourceTab;
-  if(!TABS.includes(tab))return;
+  if(!TABS.includes(tab)||!enabledTab(tab))return;
   activeTab=tab;
   const inResources=RESOURCE_TABS.includes(tab);
   if(inResources)resourceTab=tab;
@@ -116,14 +131,14 @@ function search(resetPage=true){
 let dictionaryConjugationsReady = false;
 let dictionaryConjugationsLoading = null;
 function refreshConjugations(){
-  if(dictionaryConjugationsReady || dictionaryConjugationsLoading) return;
+  if(!hasFeature('conjugation')||dictionaryConjugationsReady || dictionaryConjugationsLoading) return;
   $('dictionary-conjugation-status').hidden = true;
   dictionaryConjugationsLoading = loadConjugations().then(() => {
     dictionaryConjugationsReady = true;
     search(false);
   }).catch(error => {
     $('dictionary-conjugation-status').hidden = false;
-    $('dictionary-conjugation-message').textContent = 'Recherche des formes conjuguées indisponible : ' + error.message;
+    $('dictionary-conjugation-message').textContent = t('dictionary.conjUnavailable',{error:error.message});
   }).finally(() => { dictionaryConjugationsLoading = null; });
 }
 function renderDictionary(){
@@ -133,32 +148,31 @@ function renderDictionary(){
   const start = (dictionaryPage - 1) * PAGE_SIZE;
   const end = Math.min(start + PAGE_SIZE, total);
   $('search-count').textContent = total
-    ? `${total} résultat${total === 1 ? '' : 's'} · ${start + 1}–${end} affiché${end - start === 1 ? '' : 's'}`
-    : '0 résultat';
+    ? rangeLabel(plural('common.results',total),start,end)
+    : t('common.zeroResults');
   const frag = document.createDocumentFragment();
   for(const w of dictionaryResults.slice(start, end)){
     const row = node('div', '', 'result');
-    const ko = node('span', w.ko.join(' · '), 'ko');
-    ko.lang = 'ko';
-    const fr = node('div', w.fr.join(' · '));
-    fr.lang = 'fr';
-    if(w.type?.trim()) fr.append(node('small', w.type, 'word-type'));
-    row.append(fr, ko);
+    const l2 = node('span', w.l2.join(' · '), 'l2');
+    l2.lang = languageCode('l2');
+    const l1 = node('div', w.l1.join(' · '));
+    l1.lang = languageCode('l1');
+    row.append(l1, l2);
     if(w.description?.trim()) row.append(node('p', w.description, 'word-description'));
     const example = renderExample(w.exemple, 'dictionary-example');
     if(example) row.append(example);
     if(hasConjugations(w.id)){
-      const link = node('button', 'Voir les conjugaisons →', 'subtle dictionary-conjugation-link');
+      const link = node('button', t('dictionary.conjLink'), 'subtle dictionary-conjugation-link');
       link.type = 'button';
       link.addEventListener('click', () => show('conjugation', w.id));
       row.append(link);
     }
     frag.append(row);
   }
-  if(!total) frag.append(node('p', 'Aucun mot trouvé.', 'muted'));
+  if(!total) frag.append(node('p', t('dictionary.empty'), 'muted'));
   $('results').replaceChildren(frag);
   $('dictionary-pagination').hidden = pageCount <= 1;
-  $('dictionary-page').textContent = `Page ${dictionaryPage} / ${pageCount}`;
+  $('dictionary-page').textContent = t('common.page',{page:dictionaryPage,pages:pageCount});
   $('dictionary-prev').disabled = dictionaryPage === 1;
   $('dictionary-next').disabled = dictionaryPage === pageCount;
 }
@@ -175,8 +189,8 @@ let opening=false;
 async function refreshTensePicker(){
   const selected=selectedMode();
   $('tense-picker').hidden=selected!=='conj-tense';
-  if(selected!=='conj-tense'){$('start').disabled=opening;return;}
-  $('start').disabled=true;$('tense-status').textContent='Chargement des temps…';
+  if(!hasFeature('conjugation')||selected!=='conj-tense'){$('start').disabled=opening;return;}
+  $('start').disabled=true;$('tense-status').textContent=t('training.loadingTenses');
   try{
     const data=await getConjugationData();
     if(selectedMode()!=='conj-tense')return;
@@ -184,14 +198,14 @@ async function refreshTensePicker(){
     const choices=trainingTenses(data), select=$('training-tense');
     const previous=Number(select.value)||selectedTense;
     select.replaceChildren();
-    for(const t of choices){const option=node('option',t.nom+(t.available?'':' — aucune donnée'));option.value=String(t.id);option.disabled=!t.available;select.append(option);}
+    for(const tense of choices){const option=node('option',tense.nom+(tense.available?'':t('training.noDataSuffix')));option.value=String(tense.id);option.disabled=!tense.available;select.append(option);}
     const active=choices.filter(t=>t.available);
     if(active.length)select.value=String(active.some(t=>t.id===previous)?previous:active[0].id);
-    $('tense-status').textContent=active.length?'':'Aucun temps ne possède de conjugaison coréenne.';
+    $('tense-status').textContent=active.length?'':t('training.noTenses');
     $('start').disabled=opening||!active.length;
   }catch(error){
     if(selectedMode()!=='conj-tense')return;
-    $('tense-status').textContent='Chargement impossible : '+error.message+' (Commencer pour réessayer).';$('start').disabled=opening;
+    $('tense-status').textContent=t('training.loadFailed',{error:error.message});$('start').disabled=opening;
   }
 }
 async function start(){
@@ -206,12 +220,14 @@ async function start(){
   }finally{opening=false;renderTrainingNavigation();if(!$('setup').hidden)refreshTensePicker();else $('start').disabled=false;}
 }
 async function openMode(selected,focus=true,tenseId=selectedTense){
+  if(!enabledMode(selected))return false;
   let pool=words;
+  if(!isConjugationMode(selected)&&!words.length){$('training-status').textContent=t('training.emptyWords');$('training-status').hidden=false;return false;}
   if(isConjugationMode(selected)){
     try{
       conjugationData=await getConjugationData();
       pool=selected==='conj-errors'?[]:trainingPool(conjugationData,selected,tenseId);
-      if(selected!=='conj-errors'&&!pool.length)throw Error('Aucune conjugaison renseignée pour ce mode.');
+      if(selected!=='conj-errors'&&!pool.length)throw Error(t('training.emptyConj'));
     }catch(error){$('training-status').textContent=error.message;$('training-status').hidden=false;return false;}
   }
   mode=selected;trainingGroup=groupForMode(mode);renderTrainingNavigation();if(mode==='conj-tense')selectedTense=tenseId;document.querySelector(`input[name=mode][value="${mode}"]`).checked=true;
@@ -228,13 +244,13 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
       const word=pool.find(w=>w.id===saved.current.id);
       const lang=saved.current.lang;
       const variant=word?(saved.current.variant??variants(word,lang)[0]):null;
-      if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['fr','ko'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)){
+      if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['l1','l2'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)){
         current={word,lang,variant};
         if(saved.scheduler.version===undefined)scheduler.adoptLegacyCurrent(word,lang,variant);
         result=saved.result;answered=result!==null;
         renderQuestion(saved.answer,focus);persist();return true;
       }
-    }catch{scheduler=makeScheduler();current=null;correctCount=wrongCount=0;notice('Une session invalide a été ignorée. Les points d’erreur sont conservés.');}
+    }catch{scheduler=makeScheduler();current=null;correctCount=wrongCount=0;notice(t('backup.invalidSessionShort'));}
   }
   next(focus);return true;
 }
@@ -242,35 +258,35 @@ function next(focus=true){
   current=scheduler.next(quizStats());answered=false;result=null;
   if(!current){
     $('quiz').hidden=true;$('errors-empty').hidden=false;
-    $('errors-empty-title').textContent=isConj()?'Aucune conjugaison en erreur !':'Aucun mot en erreur !';
-    $('errors-empty-message').textContent=isConj()?'Aucune variante de conjugaison à retravailler. Tu peux reprendre un autre mode d’entraînement.':'Tous tes compteurs de vocabulaire sont à zéro. Tu peux reprendre un autre mode d’entraînement.';
+    $('errors-empty-title').textContent=isConj()?t('training.noConjErrors'):t('training.noWordErrors');
+    $('errors-empty-message').textContent=isConj()?t('training.noConjErrorsHelp'):t('training.noWordErrorsHelp');
     persist();if(focus)$('errors-back').focus();return;
   }
   renderQuestion('',focus);persist();
 }
 function renderQuestion(answer='',focus=true){
   const {word,lang,variant}=current;
-  $('prompt').textContent=variant;$('prompt').lang=lang;
-  $('quiz-instruction').textContent=isConj()?(lang==='fr'?'Conjugue ce verbe':'Traduis cette forme conjuguée'):'Traduis ce mot';
-  $('quiz-tense').hidden=!(isConj()&&lang==='fr');$('quiz-tense').textContent=isConj()?word.tenseName:'';
+  $('prompt').textContent=variant;$('prompt').lang=languageCode(lang);
+  $('quiz-instruction').textContent=isConj()?(lang==='l1'?t('training.conjugate'):t('training.translateConj')):t('training.translate');
+  $('quiz-tense').hidden=!(isConj()&&lang==='l1');$('quiz-tense').textContent=isConj()?word.tenseName:'';
   const description=$('word-description');
-  description.textContent=isConj()&&lang==='ko'?'':word.description?.trim() ?? '';
+  description.textContent=isConj()&&lang==='l2'?'':word.description?.trim() ?? '';
   description.hidden=!description.textContent;
-  $('direction').textContent=(mode==='conj-errors'?'Conjugaison · Erreurs · ':isConj()?'Conjugaison · ':mode==='errors'?'Erreurs · ':'')+(lang==='fr'?'FR → KO':'KO → FR');
-  $('answer-label').textContent=lang==='fr'?'Ta réponse en coréen':'Ta réponse en français';
-  $('answer').lang=other(lang);$('answer').value=answer;
+  $('direction').textContent=(mode==='conj-errors'?t('training.conjErrorsPrefix'):isConj()?t('training.conjPrefix'):mode==='errors'?t('training.errorsPrefix'):'')+directionLabel(lang);
+  $('answer-label').textContent=t('training.answerIn',{language:languageName(other(lang))});
+  $('answer').lang=languageCode(other(lang));$('answer').value=answer;
   $('answer').disabled=answered;$('check').hidden=answered;
   $('feedback').hidden=!answered;$('next').hidden=!answered;
   if(answered){
     const f=$('feedback');f.className='feedback '+(result.correct?'good':'bad');
-    f.textContent=(result.correct?'Bonne réponse !':'Pas tout à fait.')+'\n'+getAnswers(current).join(' · ')+`\nPoints d’erreur : ${score(quizStats(),word.id,lang,variant).errors}`;
+    f.textContent=(result.correct?t('training.correct'):t('training.incorrect'))+'\n'+getAnswers(current).join(' · ')+'\n'+t('training.errorPoints',{count:score(quizStats(),word.id,lang,variant).errors});
   }
   updateSession();
   if(focus)(answered?$('next'):$('answer')).focus();
 }
 function changeMode(){persist();resetQuiz();persist();}
 function reshuffle(){
-  if(!confirm('Mélanger les mots de ce mode ? Les points d’erreur et les statistiques sont conservés.'))return;
+  if(!confirm(t('training.confirmShuffle')))return;
   scheduler=makeScheduler();next();
 }
 function check(e){
@@ -283,7 +299,7 @@ function check(e){
   answered=true;result={correct,points:score(quizStats(),word.id,lang,variant).errors};
   renderQuestion($('answer').value);persist();
 }
-function updateSession(){const isErrors=isErrorMode();$('normal-session').hidden=isErrors;$('error-session').hidden=!isErrors;if(isErrors){const n=mode==='conj-errors'?scheduler.candidates(conjugationStats).length:errorCandidates(words,stats).length;$('error-session').textContent=`${n} variante${n!==1?'s':''} à retravailler`;} $('session-correct').textContent=`${correctCount} correcte${correctCount!==1?'s':''}`;$('session-wrong').textContent=`${wrongCount} erreur${wrongCount!==1?'s':''}`;}
+function updateSession(){const isErrors=isErrorMode();$('normal-session').hidden=isErrors;$('error-session').hidden=!isErrors;if(isErrors){const n=mode==='conj-errors'?scheduler.candidates(conjugationStats).length:errorCandidates(words,stats).length;$('error-session').textContent=plural('training.remaining',n);} $('session-correct').textContent=plural('training.correctCount',correctCount);$('session-wrong').textContent=plural('training.wrongCount',wrongCount);}
 // Each statistics list has its own page, independent of dictionary pagination.
 const statsLists = {
   'stats': {page:1, rows:[]},
@@ -297,24 +313,24 @@ function renderStatsPage(prefix){
   state.page = Math.max(1, Math.min(state.page, pages));
   const start = (state.page - 1) * PAGE_SIZE;
   const end = Math.min(start + PAGE_SIZE, total);
-  const label = `${total} variante${total!==1?'s':''} en erreur`;
+  const label = plural('stats.errorVariants',total);
   $(prefix+'-summary').textContent = label;
-  $(prefix+'-count').textContent = total ? `${label} · ${start+1}–${end} affiché${end-start!==1?'s':''}` : label;
+  $(prefix+'-count').textContent = total ? rangeLabel(label,start,end) : label;
   const frag = document.createDocumentFragment();
   for(const x of state.rows.slice(start,end)){
     const row = node('div','','result');
     const left = node('div',x.variant);
-    const direction = x.lang==='fr'?'FR → KO':'KO → FR';
+    const direction = directionLabel(x.lang);
     left.append(node('small',prefix==='stats'?direction:`${x.w.tenseName} · ${direction}`));
-    const right = node('div',`${x.errors} point${x.errors!==1?'s':''}`);
-    const answers = prefix==='stats'?acceptable(words,x.w,x.lang,x.variant):x.w[x.lang==='fr'?'ko':'fr'];
+    const right = node('div',plural('stats.points',x.errors));
+    const answers = prefix==='stats'?acceptable(words,x.w,x.lang,x.variant):x.w[x.lang==='l1'?'l2':'l1'];
     right.append(node('small',answers.join(' · ')));
     row.append(left,right);frag.append(row);
   }
-  if(!total)frag.append(node('p',prefix==='stats'?'Aucun point d’erreur pour le moment.':'Aucune conjugaison en erreur.','muted'));
+  if(!total)frag.append(node('p',prefix==='stats'?t('stats.noWordErrors'):t('stats.noConjErrors'),'muted'));
   $(prefix+'-list').replaceChildren(frag);
   $(prefix+'-pagination').hidden = pages <= 1;
-  $(prefix+'-page').textContent = `Page ${state.page} / ${pages}`;
+  $(prefix+'-page').textContent = t('common.page',{page:state.page,pages:pages});
   $(prefix+'-prev').disabled = state.page === 1;
   $(prefix+'-next').disabled = state.page === pages;
 }
@@ -327,19 +343,19 @@ function changeStatsPage(prefix,offset){
   $(prefix+'-count').scrollIntoView({block:'start'});
 }
 function renderStats(){
-  const rows=words.flatMap(w=>['fr','ko'].flatMap(lang=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})))).filter(x=>x.errors>0).sort((a,b)=>b.errors-a.errors);
+  const rows=words.flatMap(w=>['l1','l2'].flatMap(lang=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})))).filter(x=>x.errors>0).sort((a,b)=>b.errors-a.errors);
   $('metric-total').textContent=words.length;
   $('metric-hard').textContent=new Set(rows.map(x=>x.w.id)).size;
   $('metric-errors').textContent=rows.length;
   statsLists.stats.rows=rows;
   renderStatsPage('stats');
-  renderConjugationStats();
+  if(hasFeature('conjugation'))renderConjugationStats();
 }
 async function renderConjugationStats(){
   const request=++statsRequest;
   const prefix='conjugation-stats';
-  $(prefix+'-summary').textContent='Chargement…';
-  $(prefix+'-count').textContent='Chargement…';
+  $(prefix+'-summary').textContent=t('common.loading');
+  $(prefix+'-count').textContent=t('common.loading');
   $(prefix+'-list').replaceChildren();
   $(prefix+'-pagination').hidden=true;
   statsLists[prefix].rows=[];
@@ -350,23 +366,79 @@ async function renderConjugationStats(){
     renderStatsPage(prefix);
   }catch(error){
     if(request!==statsRequest)return;
-    $(prefix+'-summary').textContent='Indisponible';
-    $(prefix+'-count').textContent='Conjugaisons indisponibles : '+error.message;
+    $(prefix+'-summary').textContent=t('common.unavailable');
+    $(prefix+'-count').textContent=t('stats.conjUnavailable',{error:error.message});
   }
 }
-function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hangeul-progression-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hangeul-classe-'+currentClass().id+'-progression-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function importStats(e){
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{
-    const data=JSON.parse(await file.text());
-    if(![1,2].includes(data.version))throw Error('Version de sauvegarde inconnue.');
+    const data=migrateProgress(JSON.parse(await file.text()));
+    if((data.classId??1)!==currentClass().id)throw Error(t('backup.otherClass'));
     validStats(data.stats);validateConjugationStats(data.conjugationStats);
-    if(!confirm('Remplacer la progression locale par celle du fichier ?'))return;
-    loadProgress(data);resetQuiz();
+    if(!confirm(t('backup.confirmImport')))return;
+    loadProgress(data);persistenceBlocked=false;resetQuiz();
     if(resumeQuiz)await openMode(mode,false);
-    show('stats');renderStats();notice('Progression importée.');
-  }catch(err){notice('Import impossible : '+err.message);}
+    show('stats');renderStats();notice(t('backup.imported'));
+  }catch(err){notice(t('backup.importFailed',{error:err.message}));}
 }
-function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;const selection=groupForMode(mode)===trainingGroup?mode:trainingGroup==='conjugation'?'conj-fr':'fr';document.querySelector(`input[name=mode][value="${selection}"]`).checked=true;renderTrainingNavigation();refreshTensePicker();}
-async function init(){try{const response=await fetch('./data/vocabulary.json');if(!response.ok)throw Error(`HTTP ${response.status}`);const data=await response.json();const ids=new Set();if(!Array.isArray(data)||!data.length)throw Error('Dictionnaire vide ou invalide.');for(const w of data){if(!w||!Number.isSafeInteger(w.id)||w.id<1||ids.has(w.id)||!['fr','ko'].every(lang=>Array.isArray(w[lang])&&w[lang].length&&w[lang].every(s=>typeof s==='string'&&s.trim())))throw Error('Entrée de vocabulaire invalide ou identifiant dupliqué.');if(w.description!==undefined && typeof w.description!=='string')throw Error('Description invalide pour le mot '+w.id+'.');if(w.type!==undefined && typeof w.type!=='string')throw Error('Type invalide pour le mot '+w.id+'.');if(!validateExample(w.exemple))throw Error('Exemple invalide pour le mot '+w.id+'.');ids.add(w.id);}words=data;configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm('Effacer tous les points et séries de bonnes réponses ?')){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);}catch(err){notice('Impossible de charger le dictionnaire : '+err.message);}finally{$('loading').hidden=true;}}
+function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;const selection=groupForMode(mode)===trainingGroup?mode:trainingGroup==='conjugation'?'conj-l1':'l1';document.querySelector(`input[name=mode][value="${selection}"]`).checked=true;renderTrainingNavigation();refreshTensePicker();}
+function renderLanguageLabels(){
+  const name=languageName;
+  const forward=name('l1')+' → '+name('l2'),reverse=name('l2')+' → '+name('l1');
+  for(const [m,label] of Object.entries({l1:forward,l2:reverse,'conj-l1':forward,'conj-l2':reverse,'conj-tense':t('training.byTense',{direction:forward})}))$('mode-label-'+m).textContent=label;
+}
+function renderClassPicker(classes){
+  $('class-picker').hidden=false;
+  const list=$('class-list');list.replaceChildren();
+  for(const c of classes){const link=node('a','','panel class-card');link.href='?class='+c.id;link.append(node('h2',c.name),node('p',`${c.l1.name} → ${c.l2.name}`,'class-direction'));if(c.description?.trim())link.append(node('p',c.description,'muted'));link.append(node('span',t('classes.open'),'class-open'));list.append(link);}
+  if(!classes.length)list.append(node('p',t('classes.empty'),'muted'));
+}
+function configureClassSwitch(classes){
+  const dropdown=$('class-switch'), trigger=$('class-switch-trigger'), options=$('class-switch-options');
+  $('active-class-name').textContent=currentClass().name;
+  options.replaceChildren();
+  for(const cls of classes){
+    const link=node('a',cls.name,'class-switch-option');
+    link.href='?class='+cls.id;
+    if(cls.id===currentClass().id){
+      link.setAttribute('aria-current','page');
+      link.addEventListener('click',event=>{event.preventDefault();dropdown.open=false;trigger.focus();});
+    }else{
+      link.addEventListener('click',persist);
+    }
+    options.append(link);
+  }
+  $('class-home').addEventListener('click',persist);
+  document.addEventListener?.('click',event=>{if(dropdown.open&&!dropdown.contains(event.target))dropdown.open=false;});
+  dropdown.addEventListener('keydown',event=>{if(event.key==='Escape'&&dropdown.open){event.preventDefault();dropdown.open=false;trigger.focus();}});
+  dropdown.hidden=false;
+}
+function configureNavigation(){
+  for(const b of document.querySelectorAll('nav button')){const tab=b.dataset.tab;b.hidden=tab==='resources'?false:tab.startsWith('training-')?!hasFeature(tab.slice(9)):!enabledTab(tab);}
+  $('vocabulary-stats-section').hidden=!hasFeature('vocabulary');$('vocabulary-metrics').hidden=!hasFeature('vocabulary');$('conjugation-stats-section').hidden=!hasFeature('conjugation');
+  activeTab=resourceTab=firstResource();mode=firstMode();trainingGroup=groupForMode(mode);
+}
+let appReady=false, uiReady=false;
+function configureUILanguage(){
+  const select=$('ui-language');
+  select.value=uiLanguage();
+  select.addEventListener('change',()=>{
+    const value=select.value;
+    if(value===uiLanguage())return;
+    try{changeUILanguage(value);}catch{select.value=uiLanguage();notice(t('settings.saveFailed'));return;}
+    if(appReady)persist();
+    location.reload();
+  });
+}
+async function init(){try{
+  try{await initI18n();applyTranslations();configureUILanguage();uiReady=true;}
+  catch(error){console.error(error);notice('Impossible de charger les traductions. / Unable to load translations.');return;}
+  const classes=(await loadClasses()).filter(c=>!c.archived);
+  const selected=new URLSearchParams(location.search).get('class');
+  const cls=classes.find(c=>String(c.id)===selected);
+  if(!cls){renderClassPicker(classes);if(selected!==null)notice(t('classes.notFound'));return;}
+  setClass(cls);STORAGE=progressKey(PRE_CLASS_STORAGE,cls.id);
+  configureNavigation();renderLanguageLabels();words=await loadVocabulary();configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm(t('backup.confirmReset'))){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);$('navigation-group').hidden=false;configureClassSwitch(classes);appReady=true;}catch(err){notice(t('error.loadData',{error:err.message}));}finally{$('loading').hidden=true;$('ui-language').disabled=!uiReady;if(uiReady)initPWA({save:()=>!appReady||persist()});}}
 init();

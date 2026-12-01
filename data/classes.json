@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1,
+    "name": "Coréen",
+    "description": "Les super révisions de Sushis",
+    "l1": {
+      "name": "Français",
+      "code": "fr",
+      "ignoreCase": true,
+      "ignoreAccents": true
+    },
+    "l2": {
+      "name": "Coréen",
+      "code": "ko",
+      "ignoreCase": true,
+      "ignoreAccents": true
+    },
+    "features": {
+      "vocabulary": true,
+      "conjugation": true,
+      "revision": true
+    }
+  }
+]

@@ -1,450 +1,532 @@
 [
   {
     "id": 1,
-    "fr": [
+    "l1": [
       "école"
     ],
-    "ko": [
+    "l2": [
       "학교"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 2,
-    "type": "verbe",
-    "fr": [
-      "apprendre"
-    ],
-    "ko": [
-      "배우다"
-    ],
     "description": "... de quelque chose ou de quelqu'un",
     "exemple": {
-      "fr": "J'apprends le coréen.",
-      "ko": "한국어를 배워요."
-    }
+      "l1": "J'apprends le coréen.",
+      "l2": "한국어를 배워요."
+    },
+    "l1": [
+      "apprendre"
+    ],
+    "l2": [
+      "배우다"
+    ],
+    "classId": 1,
+    "conjugable": true
   },
   {
     "id": 3,
-    "fr": [
+    "description": "",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    },
+    "l1": [
       "enseigner",
       "donner des cours"
     ],
-    "ko": [
+    "l2": [
       "가르치다"
     ],
-    "type": "verbe",
-    "description": "",
-    "exemple": {
-      "fr": "",
-      "ko": ""
-    }
+    "classId": 1,
+    "conjugable": true
   },
   {
     "id": 4,
-    "fr": [
+    "l1": [
       "rendez-vous",
       "promesse"
     ],
-    "ko": [
+    "l2": [
       "약속"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 5,
-    "fr": [
+    "description": "Verbe irrégulier en ㄷ.",
+    "l1": [
       "écouter",
       "entendre"
     ],
-    "ko": [
+    "l2": [
       "듣다"
     ],
-    "description": "Verbe irrégulier en ㄷ."
+    "classId": 1,
+    "conjugable": true
   },
   {
     "id": 6,
-    "fr": [
+    "description": "s'utilise avec un verbe negatif ou a la forme négative",
+    "l1": [
       "pas très",
       "pas vraiment"
     ],
-    "ko": [
+    "l2": [
       "별로"
     ],
-    "description": "s'utilise avec un verbe negatif ou a la forme négative"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 7,
-    "fr": [
+    "l1": [
       "souvent"
     ],
-    "ko": [
+    "l2": [
       "자주"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 8,
-    "fr": [
+    "l1": [
       "longtemps",
       "pendant longtemps"
     ],
-    "ko": [
+    "l2": [
       "오래"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 9,
-    "fr": [
+    "l1": [
       "seul",
       "tout seul",
       "solitairement"
     ],
-    "ko": [
+    "l2": [
       "혼자"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 10,
-    "fr": [
+    "l1": [
       "jour de la semaine"
     ],
-    "ko": [
+    "l2": [
       "요일"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 11,
-    "fr": [
+    "l1": [
       "emprunter",
       "louer"
     ],
-    "ko": [
+    "l2": [
       "빌리다",
       "빌려오다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 12,
-    "fr": [
+    "description": "suivant la particule qui précéde 이 ou 를 ça change légérement la phrase",
+    "l1": [
       "commencer",
       "démarrer"
     ],
-    "ko": [
+    "l2": [
       "시작하다"
     ],
-    "description": "suivant la particule qui précéde 이 ou 를 ça change légérement la phrase"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 13,
-    "fr": [
+    "l1": [
       "être proche",
       "être près"
     ],
-    "ko": [
+    "l2": [
       "가깝다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 14,
-    "fr": [
+    "l1": [
       "être loin"
     ],
-    "ko": [
+    "l2": [
       "멀다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 15,
-    "fr": [
+    "l1": [
       "être propre",
       "être net",
       "être ordonné"
     ],
-    "ko": [
+    "l2": [
       "깨끗하다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 16,
-    "fr": [
+    "l1": [
       "être sale",
       "être malpropre",
       "être vulgaire",
       "être grossier",
       "être malpoli"
     ],
-    "ko": [
+    "l2": [
       "더럽다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 17,
-    "fr": [
+    "l1": [
       "être calme",
       "être silencieux"
     ],
-    "ko": [
+    "l2": [
       "조용하다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 18,
-    "fr": [
+    "l1": [
       "dessiner",
       "peindre"
     ],
-    "ko": [
+    "l2": [
       "그리다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 19,
-    "fr": [
+    "description": "quelque chose ...",
+    "l1": [
       "se terminer",
       "prendre fin"
     ],
-    "ko": [
+    "l2": [
       "끝나다"
     ],
-    "description": "quelque chose ..."
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 20,
-    "fr": [
+    "description": "... quelque chose",
+    "l1": [
       "terminer",
       "finir"
     ],
-    "ko": [
+    "l2": [
       "끝내다"
     ],
-    "description": "... quelque chose"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 21,
-    "fr": [
+    "description": "se coucher ...",
+    "l1": [
       "tôt"
     ],
-    "ko": [
+    "l2": [
       "일찍"
     ],
-    "description": "se coucher ..."
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 22,
-    "fr": [
+    "description": "Verbe irrégulier en ㄷ.",
+    "l1": [
       "marcher"
     ],
-    "ko": [
+    "l2": [
       "걷다"
     ],
-    "description": "Verbe irrégulier en ㄷ."
+    "classId": 1,
+    "conjugable": true
   },
   {
     "id": 23,
-    "fr": [
+    "l1": [
       "je marche"
     ],
-    "ko": [
+    "l2": [
       "걸어요"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 24,
-    "fr": [
+    "l1": [
       "dessin",
       "peinture",
       "illustration",
       "image"
     ],
-    "ko": [
+    "l2": [
       "그림"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 25,
-    "fr": [
+    "descritpion": "on considère le déplacement depuis le point d'arrivée.",
+    "l1": [
       "sortir",
       "venir vers l'extérieur"
     ],
-    "ko": [
+    "l2": [
       "나오다"
     ],
-    "descritpion": "on considère le déplacement depuis le point d'arrivée."
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 26,
-    "fr": [
+    "descritpion": "on considère le déplacement depuis le point de départ.",
+    "l1": [
       "sortir",
       "aller vers l'extérieur"
     ],
-    "ko": [
+    "l2": [
       "나가다"
     ],
-    "descritpion": "on considère le déplacement depuis le point de départ."
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 27,
-    "fr": [
+    "descritpion": "insiste sur le service rendu",
+    "l1": [
       "aider",
       "apporter son aide"
     ],
-    "ko": [
+    "l2": [
       "도와주다"
     ],
-    "descritpion": "insiste sur le service rendu"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 28,
-    "fr": [
+    "l1": [
       "aider"
     ],
-    "ko": [
+    "l2": [
       "돕다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 29,
-    "fr": [
+    "l1": [
       "faire",
       "fabriquer"
     ],
-    "ko": [
+    "l2": [
       "만들다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 30,
-    "fr": [
+    "description": "on demande une information. Version douce, plus conversationnelle",
+    "l1": [
       "demander",
       "poser une question"
     ],
-    "ko": [
+    "l2": [
       "물어보다"
     ],
-    "description": "on demande une information. Version douce, plus conversationnelle"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 31,
-    "fr": [
+    "description": "on demande une information. Version direct",
+    "l1": [
       "demander",
       "poser une question"
     ],
-    "ko": [
+    "l2": [
       "묻다"
     ],
-    "description": "on demande une information. Version direct"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 32,
-    "fr": [
+    "description": "le vent, jouer de la flûte",
+    "l1": [
       "souffler"
     ],
-    "ko": [
+    "l2": [
       "불다"
     ],
-    "description": "le vent, jouer de la flûte"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 33,
-    "fr": [
+    "description": "... à quelqu'un",
+    "l1": [
       "prêter"
     ],
-    "ko": [
+    "l2": [
       "빌려주다"
     ],
-    "description": "... à quelqu'un"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 34,
-    "fr": [
+    "description": "les temps ou une personne",
+    "l1": [
       "être mauvais",
       "être méchant"
     ],
-    "ko": [
+    "l2": [
       "나쁘다"
     ],
-    "description": "les temps ou une personne"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 35,
-    "fr": [
+    "description": "une personne / un lieu ...",
+    "l1": [
       "être chaud",
       "chaleureux",
       "doux"
     ],
-    "ko": [
+    "l2": [
       "따뜻하다"
     ],
-    "description": "une personne / un lieu ..."
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 36,
-    "fr": [
+    "description": "température / ressenti",
+    "l1": [
       "avoir chaud",
       "faire chaud"
     ],
-    "ko": [
+    "l2": [
       "덥다"
     ],
-    "description": "température / ressenti"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 37,
-    "fr": [
+    "description": "au toucher",
+    "l1": [
       "être chaud",
       "être brulant"
     ],
-    "ko": [
+    "l2": [
       "뜨겁다"
     ],
-    "description": "au toucher"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 38,
-    "fr": [
+    "description": "dans le passé proche",
+    "l1": [
       "tout à l'heure",
       "il y a un moment"
     ],
-    "ko": [
+    "l2": [
       "아까"
     ],
-    "description": "dans le passé proche"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 39,
-    "fr": [
+    "description": "dans le futur proche (aujourd'hui)",
+    "l1": [
       "tout à l'heure",
       "dans un moment"
     ],
-    "ko": [
+    "l2": [
       "이따가"
     ],
-    "description": "dans le futur proche (aujourd'hui)"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 40,
-    "fr": [
+    "description": "faire l'effort sois même (travailler seul, exercices, etc...)",
+    "l1": [
       "étudier"
     ],
-    "ko": [
+    "l2": [
       "공부하다"
     ],
-    "description": "faire l'effort sois même (travailler seul, exercices, etc...)"
+    "classId": 1,
+    "conjugable": false
   },
   {
     "id": 41,
-    "fr": [
+    "l1": [
       "aller"
     ],
-    "ko": [
+    "l2": [
       "가다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": true
   },
   {
     "id": 42,
-    "fr": [
+    "l1": [
       "manger"
     ],
-    "ko": [
+    "l2": [
       "먹다"
-    ]
+    ],
+    "classId": 1,
+    "conjugable": true
   }
 ]

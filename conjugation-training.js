@@ -1,38 +1,39 @@
+import {t} from './i18n.js';
 import {normalize,variants,score,keyFor,shuffle} from './engine.js';
-export const CONJ_MODES = ['conj-fr','conj-tense','conj-ko','conj-errors'];
+export const CONJ_MODES = ['conj-l1','conj-tense','conj-l2','conj-errors'];
 export const isConjugationMode = mode => CONJ_MODES.includes(mode);
-export const directionFor = mode => mode === 'conj-ko' ? 'ko' : 'fr';
+export const directionFor = mode => mode === 'conj-l2' ? 'l2' : 'l1';
 export const sessionKey = (mode,tenseId) => mode === 'conj-tense' ? `${mode}:${tenseId}` : mode;
 // One stable question group per word and tense; shared between all and filtered FR modes.
 export function trainingPool(data,mode,tenseId=null) {
-  const reverse=mode==='conj-ko';
+  const reverse=mode==='conj-l2';
   return data.verbes.flatMap(verb=>verb.temps.filter(t=>
-    (mode!=='conj-tense'||t.tempsId===tenseId) && t.ko?.length && (!reverse||t.fr?.length)
+    (mode!=='conj-tense'||t.tempsId===tenseId) && t.l2?.length && (!reverse||t.l1?.length)
   ).map(t=>({
     id:`${verb.id}/${t.tempsId}`,wordId:verb.id,tenseId:t.tempsId,tenseName:data.tenseNames.get(t.tempsId),
-    fr:reverse?t.fr:verb.infinitif.fr,ko:t.ko,description:verb.description
+    l1:reverse?t.l1:verb.infinitif.l1,l2:t.l2,description:verb.description
   })));
 }
 export function trainingTenses(data){
-  const available=new Set(trainingPool(data,'conj-fr').map(w=>w.tenseId));
+  const available=new Set(trainingPool(data,'conj-l1').map(w=>w.tenseId));
   return [...data.tenseNames].map(([id,nom])=>({id,nom,available:available.has(id)}));
 }
 export function conjugationAnswers(pool,word,lang,variant){
-  const prompt=normalize(variant,lang), target=lang==='fr'?'ko':'fr';
-  return [...new Set(pool.filter(w=>(lang==='ko'||w.tenseId===word.tenseId)&&w[lang].some(s=>normalize(s,lang)===prompt)).flatMap(w=>w[target]))];
+  const prompt=normalize(variant,lang), target=lang==='l1'?'l2':'l1';
+  return [...new Set(pool.filter(w=>(lang==='l2'||w.tenseId===word.tenseId)&&w[lang].some(s=>normalize(s,lang)===prompt)).flatMap(w=>w[target]))];
 }
 // Do not drop stored counters when the conjugation file is unavailable or has changed.
 export function validateConjugationStats(value={}) {
-  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Statistiques de conjugaison invalides.');
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error(t('error.conjStats'));
   const result={};
   for(const [key,v] of Object.entries(value)){
-    if(!/^\d+\/\d+:(fr|ko):.+$/su.test(key)||!v||!Number.isSafeInteger(v.errors)||v.errors<0||![0,1].includes(v.streak))throw Error('Compteur de conjugaison invalide.');
+    if(!/^\d+\/\d+:(l1|l2):.+$/su.test(key)||!v||!Number.isSafeInteger(v.errors)||v.errors<0||![0,1].includes(v.streak))throw Error(t('error.conjCounter'));
     result[key]={errors:v.errors,streak:v.streak};
   }
   return result;
 }
 export function conjugationErrorRows(data,stats){
-  return ['conj-fr','conj-ko'].flatMap(mode=>{
+  return ['conj-l1','conj-l2'].flatMap(mode=>{
     const lang=directionFor(mode);
     return trainingPool(data,mode).flatMap(w=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})));
   }).filter(x=>x.errors>0).sort((a,b)=>b.errors-a.errors);
@@ -41,11 +42,11 @@ export function conjugationErrorRows(data,stats){
 // Direction-specific pools: FR prompts are infinitives, KO prompts are conjugated forms.
 export class ConjugationErrorScheduler {
   constructor(data,rng=Math.random){
-    this.pools={fr:trainingPool(data,'conj-fr'),ko:trainingPool(data,'conj-ko')};
+    this.pools={l1:trainingPool(data,'conj-l1'),l2:trainingPool(data,'conj-l2')};
     this.rng=rng;this.queue=[];this.last=null;
   }
   candidates(stats){
-    return ['fr','ko'].flatMap(lang=>this.pools[lang].flatMap(word=>variants(word,lang)
+    return ['l1','l2'].flatMap(lang=>this.pools[lang].flatMap(word=>variants(word,lang)
       .filter(variant=>score(stats,word.id,lang,variant).errors>0)
       .map(variant=>({word,lang,variant,kind:'error'}))));
   }

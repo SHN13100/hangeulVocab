@@ -1,8 +1,8 @@
-export const normalize = (s, lang) => {
-  const base = s.normalize('NFC').trim().toLowerCase().replace(/\s+/gu,' ').replace(/[’‘]/gu,"'");
-  return lang === 'fr' ? base.normalize('NFD').replace(/\p{M}/gu,'').replace(/œ/gu,'oe').replace(/æ/gu,'ae') : base;
-};
-export const other = lang => lang === 'fr' ? 'ko' : 'fr';
+import {t} from './i18n.js';
+import {languagePolicy,normalizeText,normalizeAnswerText} from './languages.js';
+export const normalize = (s, side) => normalizeAnswerText(s, languagePolicy(side));
+export const normalizeSearch = (s, side) => normalizeText(s, languagePolicy(side));
+export const other = lang => lang === 'l1' ? 'l2' : 'l1';
 export const REVIEW_INTERVAL = 6;
 export const VARIANT_INTERVAL = 6;
 export const variants = (word,lang) => [...new Set(word[lang].map(s=>s.normalize('NFC').trim()))];
@@ -15,16 +15,16 @@ export function record(stats,id,lang,variant,correct){
   return {...stats,[keyFor(id,lang,variant)]:{errors,streak}};
 }
 export function migrateStats(data,words){
-  if(!data || typeof data!=='object' || Array.isArray(data))throw Error('Progression invalide.');
+  if(!data || typeof data!=='object' || Array.isArray(data))throw Error(t('error.progress'));
   const out={};
-  for(const w of words)for(const lang of ['fr','ko']){
+  for(const w of words)for(const lang of ['l1','l2']){
     const list=variants(w,lang);
     for(const [i,variant] of list.entries()){
       const k=keyFor(w.id,lang,variant), legacy=`${w.id}:${lang}`;
       const source=Object.hasOwn(data,k)?k:i===0&&Object.hasOwn(data,legacy)?legacy:null;
       if(source===null)continue;
       const v=data[source];
-      if(!v || !Number.isSafeInteger(v.errors)||v.errors<0||![0,1].includes(v.streak))throw Error('Compteur invalide.');
+      if(!v || !Number.isSafeInteger(v.errors)||v.errors<0||![0,1].includes(v.streak))throw Error(t('error.counter'));
       out[k]={errors:v.errors,streak:v.streak};
     }
   }
@@ -40,25 +40,25 @@ export class Scheduler {
   constructor(words,mode,rng=Math.random){this.words=words;this.mode=mode;this.rng=rng;this.queue=[];this.pending=[];this.baseCount=0;this.last=null;this.position=0;}
   snapshot(){return {version:2,queue:this.queue.map(({word,lang})=>({id:word.id,lang})),pending:this.pending.map(({word,lang,remaining,due})=>({id:word.id,lang,remaining:[...remaining],due})),baseCount:this.baseCount,last:this.last,position:this.position};}
   restore(state){
-    if(!state || !Array.isArray(state.queue) || !Number.isInteger(state.baseCount) || state.baseCount<0 || state.baseCount>REVIEW_INTERVAL)throw Error('File de révision invalide.');
+    if(!state || !Array.isArray(state.queue) || !Number.isInteger(state.baseCount) || state.baseCount<0 || state.baseCount>REVIEW_INTERVAL)throw Error(t('error.queue'));
     const byId=new Map(this.words.map(w=>[w.id,w]));
-    const validLang=lang=>this.mode==='mixed'?['fr','ko'].includes(lang):lang===this.mode;
-    if(state.queue.some(q=>!q || !validLang(q.lang)))throw Error('Sens de révision invalide.');
+    const validLang=lang=>this.mode==='mixed'?['l1','l2'].includes(lang):lang===this.mode;
+    if(state.queue.some(q=>!q || !validLang(q.lang)))throw Error(t('error.direction'));
     this.queue=state.queue.filter(q=>byId.has(q.id)).map(q=>({word:byId.get(q.id),lang:q.lang}));
     this.baseCount=state.baseCount;this.last=byId.has(state.last)?state.last:null;
     this.position=0;this.pending=[];
     if(state.version===2){
-      if(!Number.isSafeInteger(state.position)||state.position<0||!Array.isArray(state.pending))throw Error('Rotation invalide.');
+      if(!Number.isSafeInteger(state.position)||state.position<0||!Array.isArray(state.pending))throw Error(t('error.rotation'));
       this.position=state.position;
       const seen=new Set();
       for(const p of state.pending){
-        if(!p||!validLang(p.lang)||!Array.isArray(p.remaining)||!p.remaining.every(v=>typeof v==='string')||!Number.isSafeInteger(p.due)||p.due<0)throw Error('Variante invalide.');
+        if(!p||!validLang(p.lang)||!Array.isArray(p.remaining)||!p.remaining.every(v=>typeof v==='string')||!Number.isSafeInteger(p.due)||p.due<0)throw Error(t('error.variant'));
         const word=byId.get(p.id);if(!word)continue;
-        const group=`${p.id}:${p.lang}`;if(seen.has(group))throw Error('Rotation dupliquée.');seen.add(group);
+        const group=`${p.id}:${p.lang}`;if(seen.has(group))throw Error(t('error.duplicateRotation'));seen.add(group);
         const remaining=[...new Set(p.remaining)].filter(v=>variants(word,p.lang).includes(v));
         if(remaining.length)this.pending.push({word,lang:p.lang,remaining,due:p.due});
       }
-    }else if(state.version!==undefined)throw Error('Version de rotation inconnue.');
+    }else if(state.version!==undefined)throw Error(t('error.rotationVersion'));
   }
   // Reprise d'une ancienne sauvegarde : la question affichait toujours la première variante.
   adoptLegacyCurrent(word,lang,variant){
@@ -66,7 +66,7 @@ export class Scheduler {
     if(remaining.length)this.pending.push({word,lang,remaining,due:this.position+VARIANT_INTERVAL+1});
   }
   refill(){
-    const shuffled=shuffle(this.words,this.rng), firstLang=this.rng()<.5?'fr':'ko';
+    const shuffled=shuffle(this.words,this.rng), firstLang=this.rng()<.5?'l1':'l2';
     this.queue=shuffled.map((word,i)=>({word,lang:this.mode==='mixed'?(i%2===0?firstLang:other(firstLang)):this.mode}));
     if(this.mode==='mixed')this.queue=shuffle(this.queue,this.rng);
   }
@@ -79,7 +79,7 @@ export class Scheduler {
   }
   next(stats){
     this.position++;
-    const directions=this.mode==='mixed'?['fr','ko']:[this.mode];
+    const directions=this.mode==='mixed'?['l1','l2']:[this.mode];
     let next;
     const due=this.pending.filter(p=>p.due<=this.position).sort((a,b)=>a.due-b.due)[0];
     if(due)next=this.takeVariant(due);
@@ -114,7 +114,7 @@ export class Scheduler {
 
 // Le mode erreurs utilise les mêmes clés et compteurs que les trois autres modes.
 export function errorCandidates(words,stats){
-  return words.flatMap(word=>['fr','ko'].flatMap(lang=>variants(word,lang)
+  return words.flatMap(word=>['l1','l2'].flatMap(lang=>variants(word,lang)
     .filter(variant=>score(stats,word.id,lang,variant).errors>0)
     .map(variant=>({word,lang,variant,kind:'error'}))));
 }

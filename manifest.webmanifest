@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Hangeul – Mon carnet de vocabulaire",
+  "name": "Hangeul – Mon carnet d’apprentissage",
   "short_name": "Hangeul",
-  "description": "Dictionnaire et entraînement français-coréen",
+  "description": "Carnet d’apprentissage, ressources et entraînements",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

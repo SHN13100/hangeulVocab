@@ -2,15 +2,18 @@
   "temps": [
     {
       "id": 1,
-      "nom": "Présent"
+      "nom": "Présent",
+      "classId": 1
     },
     {
       "id": 2,
-      "nom": "Passé"
+      "nom": "Passé",
+      "classId": 1
     },
     {
       "id": 3,
-      "nom": "Futur"
+      "nom": "Futur",
+      "classId": 1
     }
   ],
   "conjugaisons": [
@@ -19,41 +22,41 @@
       "temps": [
         {
           "tempsId": 1,
-          "fr": [
+          "exemple": {
+            "l1": "J’apprends le coréen.",
+            "l2": "한국어를 배워요."
+          },
+          "l1": [
             "j’apprends"
           ],
-          "exemple": {
-            "fr": "J’apprends le coréen.",
-            "ko": "한국어를 배워요."
-          },
-          "ko": [
+          "l2": [
             "배워요"
           ]
         },
         {
           "tempsId": 2,
-          "fr": [
+          "exemple": {
+            "l1": "J’ai appris le coréen.",
+            "l2": "한국어를 배웠어요."
+          },
+          "l1": [
             "j’ai appris"
           ],
-          "exemple": {
-            "fr": "J’ai appris le coréen.",
-            "ko": "한국어를 배웠어요."
-          },
-          "ko": [
+          "l2": [
             "배웠어요"
           ]
         },
         {
           "tempsId": 3,
-          "fr": [
+          "exemple": {
+            "l1": "J’apprendrai le coréen.",
+            "l2": "한국어를 배울 거예요."
+          },
+          "l1": [
             "j’apprendrai",
             "je vais apprendre"
           ],
-          "exemple": {
-            "fr": "J’apprendrai le coréen.",
-            "ko": "한국어를 배울 거예요."
-          },
-          "ko": [
+          "l2": [
             "배울 거예요"
           ]
         }
@@ -64,41 +67,41 @@
       "temps": [
         {
           "tempsId": 1,
-          "fr": [
+          "exemple": {
+            "l1": "J’écoute de la musique.",
+            "l2": "음악을 들어요."
+          },
+          "l1": [
             "j’écoute"
           ],
-          "exemple": {
-            "fr": "J’écoute de la musique.",
-            "ko": "음악을 들어요."
-          },
-          "ko": [
+          "l2": [
             "들어요"
           ]
         },
         {
           "tempsId": 2,
-          "fr": [
+          "exemple": {
+            "l1": "J’ai écouté de la musique.",
+            "l2": "음악을 들었어요."
+          },
+          "l1": [
             "j’ai écouté"
           ],
-          "exemple": {
-            "fr": "J’ai écouté de la musique.",
-            "ko": "음악을 들었어요."
-          },
-          "ko": [
+          "l2": [
             "들었어요"
           ]
         },
         {
           "tempsId": 3,
-          "fr": [
+          "exemple": {
+            "l1": "J’écouterai de la musique.",
+            "l2": "음악을 들을 거예요."
+          },
+          "l1": [
             "j’écouterai",
             "je vais écouter"
           ],
-          "exemple": {
-            "fr": "J’écouterai de la musique.",
-            "ko": "음악을 들을 거예요."
-          },
-          "ko": [
+          "l2": [
             "들을 거예요"
           ]
         }
@@ -109,41 +112,41 @@
       "temps": [
         {
           "tempsId": 1,
-          "fr": [
+          "exemple": {
+            "l1": "Je marche dans le parc.",
+            "l2": "공원에서 걸어요."
+          },
+          "l1": [
             "je marche"
           ],
-          "exemple": {
-            "fr": "Je marche dans le parc.",
-            "ko": "공원에서 걸어요."
-          },
-          "ko": [
+          "l2": [
             "걸어요"
           ]
         },
         {
           "tempsId": 2,
-          "fr": [
+          "exemple": {
+            "l1": "J’ai marché dans le parc.",
+            "l2": "공원에서 걸었어요."
+          },
+          "l1": [
             "j’ai marché"
           ],
-          "exemple": {
-            "fr": "J’ai marché dans le parc.",
-            "ko": "공원에서 걸었어요."
-          },
-          "ko": [
+          "l2": [
             "걸었어요"
           ]
         },
         {
           "tempsId": 3,
-          "fr": [
+          "exemple": {
+            "l1": "Je marcherai dans le parc.",
+            "l2": "공원에서 걸을 거예요."
+          },
+          "l1": [
             "je marcherai",
             "je vais marcher"
           ],
-          "exemple": {
-            "fr": "Je marcherai dans le parc.",
-            "ko": "공원에서 걸을 거예요."
-          },
-          "ko": [
+          "l2": [
             "걸을 거예요"
           ]
         }
@@ -154,42 +157,42 @@
       "temps": [
         {
           "tempsId": 1,
-          "fr": [
+          "exemple": {
+            "l1": "Je vais à l’école.",
+            "l2": "학교에 가요."
+          },
+          "l1": [
             "je vais"
           ],
-          "exemple": {
-            "fr": "Je vais à l’école.",
-            "ko": "학교에 가요."
-          },
-          "ko": [
+          "l2": [
             "가요"
           ]
         },
         {
           "tempsId": 2,
-          "fr": [
+          "exemple": {
+            "l1": "Je suis allé à l’école.",
+            "l2": "학교에 갔어요."
+          },
+          "l1": [
             "je suis allé",
             "je suis allée"
           ],
-          "exemple": {
-            "fr": "Je suis allé à l’école.",
-            "ko": "학교에 갔어요."
-          },
-          "ko": [
+          "l2": [
             "갔어요"
           ]
         },
         {
           "tempsId": 3,
-          "fr": [
+          "exemple": {
+            "l1": "J’irai à l’école.",
+            "l2": "학교에 갈 거예요."
+          },
+          "l1": [
             "j’irai",
             "je vais aller"
           ],
-          "exemple": {
-            "fr": "J’irai à l’école.",
-            "ko": "학교에 갈 거예요."
-          },
-          "ko": [
+          "l2": [
             "갈 거예요"
           ]
         }
@@ -200,41 +203,41 @@
       "temps": [
         {
           "tempsId": 1,
-          "fr": [
+          "exemple": {
+            "l1": "Je mange une pomme.",
+            "l2": "사과를 먹어요."
+          },
+          "l1": [
             "je mange"
           ],
-          "exemple": {
-            "fr": "Je mange une pomme.",
-            "ko": "사과를 먹어요."
-          },
-          "ko": [
+          "l2": [
             "먹어요"
           ]
         },
         {
           "tempsId": 2,
-          "fr": [
+          "exemple": {
+            "l1": "J’ai mangé une pomme.",
+            "l2": "사과를 먹었어요."
+          },
+          "l1": [
             "j’ai mangé"
           ],
-          "exemple": {
-            "fr": "J’ai mangé une pomme.",
-            "ko": "사과를 먹었어요."
-          },
-          "ko": [
+          "l2": [
             "먹었어요"
           ]
         },
         {
           "tempsId": 3,
-          "fr": [
+          "exemple": {
+            "l1": "Je mangerai une pomme.",
+            "l2": "사과를 먹을 거예요."
+          },
+          "l1": [
             "je mangerai",
             "je vais manger"
           ],
-          "exemple": {
-            "fr": "Je mangerai une pomme.",
-            "ko": "사과를 먹을 거예요."
-          },
-          "ko": [
+          "l2": [
             "먹을 거예요"
           ]
         }

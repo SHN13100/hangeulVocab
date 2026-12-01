@@ -1,0 +1,108 @@
+"""Integration test with a temporary project and a real local HTTP server."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.request
+import urllib.error
+sys.path.insert(0,str(Path(__file__).parent/'admin-local'))
+import server
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp);data=root/'data';data.mkdir()
+        def cfg(id,name):
+            return {'id':id,'name':name,'l1':{'name':'toto','ignoreCase':True,'ignoreAccents':False},'l2':{'name':'tata','ignoreCase':True,'ignoreAccents':False},'features':{'vocabulary':True,'conjugation':True,'revision':True}}
+        original={'classes.json':[cfg(1,'Coréen'),cfg(2,'Test')], 'vocabulary.json':[{'id':7,'classId':1,'l1':['apprendre'],'l2':['배우다'],'type':'verb'}], 'conjugations.json':{'temps':[{'id':8,'classId':1,'nom':'Présent'}],'conjugaisons':[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]},'revision.json':{'categories':[{'id':3,'classId':1,'nom':'Grammaire'}],'fiches':[{'id':4,'classId':1,'titre':'Test','content':'<p>Test</p>'}]}}
+        for name,val in original.items():(data/name).write_text(json.dumps(val,ensure_ascii=False),encoding='utf-8')
+        originals={name:(data/name).read_bytes() for name in original}
+        subprocess.run([sys.executable,str(Path(__file__).parent/'migrate-conjugable.py'),'--root',str(root)],check=True)
+        assert all((data/name).read_bytes()==raw for name,raw in originals.items())
+        (data/'vocabulary.json').write_bytes((root/'data-migration-conjugable/vocabulary.json').read_bytes())
+        assert json.loads((data/'vocabulary.json').read_text())[0]['conjugable'] is True
+        http=server.HTTPServer(('127.0.0.1',0),server.Handler);http.root=root;http.backup_dir=root/'backups';thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start();base=f'http://127.0.0.1:{http.server_port}'
+        def request(kind,cid=None,body=None,expect=200):
+            path='/api/'+kind+(f'?classId={cid}' if cid else '')
+            req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={'Origin':base,'X-Editor-Token':server.TOKEN,'Content-Type':'application/json'})
+            try:
+                with urllib.request.urlopen(req) as r:assert r.status==expect;return json.load(r)
+            except urllib.error.HTTPError as e:assert e.code==expect,(e.code,e.read());return json.load(e)
+        def save(kind,cid,entity,item,expect=200,version=None):
+            return request(kind,cid,{'version':version or request(kind,cid)['version'],'entity':entity,'item':item},expect)
+        try:
+            assert len(request('classes')['data'])==2
+            for asset in ('/i18n.js','/locales/fr.json','/locales/en.json'):
+                with urllib.request.urlopen(base+asset) as response:
+                    assert response.status==200
+                    if asset.endswith('.json'):
+                        assert 'admin.title' in json.load(response)
+                    else:assert b'export function t(' in response.read()
+            for forbidden in ('/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js'):
+                try:urllib.request.urlopen(base+forbidden)
+                except urllib.error.HTTPError as error:assert error.code==404
+                else:raise AssertionError(forbidden)
+            assert request('vocabulary',1)['data'][0]['id']==7
+            assert request('vocabulary',2)['data']==[]
+            old_version=request('vocabulary',1)['version'];word=save('vocabulary',2,'word',{'l1':['France'],'l2':['Paris']});wid=word['id'];assert wid==8 and word['data'][0]['classId']==2 and word['data'][0]['conjugable'] is False
+            assert request('vocabulary',1)['data'][0]['id']==7
+            assert save('vocabulary',2,'word',{'id':7,'l1':['Oops']},400)['errorKey']=='admin.error.missingEntry'
+            assert save('vocabulary',1,'word',{'id':7,'l1':['Oops']},409,old_version)['errorKey']=='admin.error.stale'
+            t=save('conjugations',2,'tense',{'nom':'Temps test'})['id'];assert t==9
+            save('conjugations',2,'conjugation',{'wordId':wid,'tempsId':8,'l1':['France'],'l2':['Paris']},400)
+            save('conjugations',2,'conjugation',{'wordId':7,'tempsId':t,'l1':['France'],'l2':['Paris']},400)
+            save('conjugations',2,'conjugation',{'wordId':wid,'tempsId':t,'l1':['France'],'l2':['Paris']})
+            assert request('conjugations',1)['data']['conjugaisons'][0]['wordId']==7
+            c=save('revision',2,'category',{'nom':'Catégorie test'})['id'];assert c==4
+            save('revision',2,'sheet',{'titre':'Test','content':'<p>Test</p>','categoryId':3},400)
+            save('revision',2,'sheet',{'titre':'Test','content':'<p>Test</p>','categoryId':c})
+            assert len(request('revision',1)['data']['fiches'])==1
+            assert len(list((root/'backups').glob('*.json')))==5
+            # Toggling eligibility writes only vocabulary, never linked forms.
+            before=(data/'conjugations.json').read_bytes()
+            disabled=save('vocabulary',1,'word',{'id':7,'conjugable':False})['data'][0]
+            assert disabled['conjugable'] is False and 'type' not in disabled
+            assert request('conjugations',1)['data']['conjugaisons'][0]['wordId']==7
+            assert save('vocabulary',1,'word',{'id':7,'conjugable':'false'},400)['errorKey']=='admin.error.wordConjugable'
+            enabled=save('vocabulary',1,'word',{'id':7,'conjugable':True})['data'][0]
+            assert enabled['conjugable'] is True and 'type' not in enabled
+            assert (data/'conjugations.json').read_bytes()==before
+            assert request('vocabulary',None,expect=400)['errorKey']=='admin.error.selectClass'
+            # Class administration: blank optional code, no cross-class changes, archive/restore, delete.
+            def change(action,item,expect=200,version=None):
+                return request('classes',body={'version':version or request('classes')['version'],'entity':action,'item':item},expect=expect)
+            cfg={'name':'Toto','l1':{'name':'Question','ignoreCase':True,'ignoreAccents':False,'code':''},'l2':{'name':'Réponse','ignoreCase':False,'ignoreAccents':False},'features':{'vocabulary':True,'conjugation':False,'revision':False}}
+            old=request('classes')['version'];result=change('create',cfg);newid=result['id'];assert newid not in (1,2)
+            created=next(x for x in result['data'] if x['id']==newid);assert 'code' not in created['l1']
+            assert request('vocabulary',newid)['data']==[]
+            change('update',{'id':newid,'name':'Renamed'},409,old)
+            change('update',{'id':newid,'l2':{'code':'bad code'}},400)
+            change('update',{'id':newid,'features':dict.fromkeys(cfg['features'],False)},400)
+            change('update',{'id':newid,'name':'Renamed','l2':{'code':'zh'}})
+            assert next(x for x in change('archive',{'id':newid})['data'] if x['id']==newid)['archived'] is True
+            assert next(x for x in change('restore',{'id':newid})['data'] if x['id']==newid)['archived'] is False
+            change('delete',{'id':newid,'confirmName':'wrong'},400)
+            # Deleting class 2 removes all of its dependent resources, preserving class 1.
+            before={k:request(k,1)['data'] for k in ('vocabulary','revision','conjugations')}
+            # Inject a failure after the first replace and verify rollback of every file.
+            originals={p:p.read_bytes() for p in data.glob('*.json')};replace=server.replace_bytes
+            def fail_once(path,payload):
+                if path.name=='conjugations.json':raise OSError('injected failure')
+                return replace(path,payload)
+            server.replace_bytes=fail_once
+            try:change('delete',{'id':2,'confirmName':'Test'},400)
+            finally:server.replace_bytes=replace
+            assert all(p.read_bytes()==raw for p,raw in originals.items())
+            change('delete',{'id':2,'confirmName':'Test'});assert all(request(k,1)['data']==v for k,v in before.items())
+            assert request('vocabulary',2,expect=400)['errorKey']=='admin.error.missingClass'
+            for k in ('vocabulary','revision','conjugations'):assert request(k,newid)['data']==([] if k=='vocabulary' else {'categories':[],'fiches':[]} if k=='revision' else {'temps':[],'conjugaisons':[]})
+            change('delete',{'id':newid,'confirmName':'Renamed'})
+            change('delete',{'id':1,'confirmName':next(x for x in request('classes')['data'] if x['id']==1)['name']})
+            assert request('classes')['data']==[]
+            assert change('create',cfg)['id']!=1
+
+        finally:http.shutdown();http.server_close();thread.join()
+        print('Migration sans écrasement, HTTP, classe vide, création, identifiants globaux, sauvegardes, refus des relations croisées et des versions périmées : OK')
+if __name__=='__main__':main()

@@ -1,8 +1,11 @@
-import {normalize} from './engine.js';
+import {t, plural, rangeLabel} from './i18n.js';
+import {loadClassConjugations} from './data-service.js';
+import {languageCode} from './languages.js';
+import {normalizeSearch as normalize} from './engine.js';
 
 const PAGE_SIZE = 10;
 const $ = id => document.getElementById(id);
-const languages = ['fr', 'ko'];
+const languages = ['l1', 'l2'];
 let vocabulary = [], linkedById = new Map(), selectedId = null;
 let verbs = null, tenseNames = new Map(), loading = null, bound = false, page = 1, results = [];
 
@@ -23,41 +26,41 @@ export function validateExample(example) {
 }
 export function validateConjugations(data, words) {
   if (!data || !Array.isArray(data.temps) || !Array.isArray(data.conjugaisons)) {
-    throw Error('Format attendu : temps et conjugaisons. Lance la migration du JSON.');
+    throw Error(t('error.conjFormat'));
   }
   const types = new Map(), byId = new Map(words.map(w => [w.id, w]));
   for (const type of data.temps) {
     if (!type || !Number.isSafeInteger(type.id) || type.id < 1 || types.has(type.id) ||
         typeof type.nom !== 'string' || !type.nom.trim()) {
-      throw Error('Temps invalide ou identifiant dupliqué : ' + (type?.id ?? '?'));
+      throw Error(t('error.tense',{id:type?.id??'?'}));
     }
     types.set(type.id, type.nom.trim());
   }
   const ids = new Set(), joined = [];
   for (const entry of data.conjugaisons) {
     if (!entry || !byId.has(entry.wordId) || ids.has(entry.wordId) || !Array.isArray(entry.temps)) {
-      throw Error('Référence de mot inconnue, dupliquée ou invalide : ' + (entry?.wordId ?? '?'));
+      throw Error(t('error.wordRef',{id:entry?.wordId??'?'}));
     }
     ids.add(entry.wordId);
     const seen = new Set(), normalized = [];
     for (const tense of entry.temps) {
       if (!validForms(tense) || !types.has(tense.tempsId) || seen.has(tense.tempsId) ||
           !validateExample(tense.exemple)) {
-        throw Error('Conjugaison invalide, temps inconnu ou dupliqué pour le mot ' + entry.wordId + '.');
+        throw Error(t('error.conjEntry',{id:entry.wordId}));
       }
       seen.add(tense.tempsId);
-      const fr = (tense.fr ?? []).filter(s => s.trim()), ko = (tense.ko ?? []).filter(s => s.trim());
-      if(fr.length || ko.length) normalized.push({...tense,fr,ko});
+      const l1 = (tense.l1 ?? []).filter(s => s.trim()), l2 = (tense.l2 ?? []).filter(s => s.trim());
+      if(l1.length || l2.length) normalized.push({...tense,l1,l2});
     }
     const word = byId.get(entry.wordId);
-    joined.push({id: word.id, description: word.description, infinitif: word, temps: normalized});
+    if (word.conjugable === true) joined.push({id: word.id, description: word.description, infinitif: word, temps: normalized});
   }
   return {verbes: joined, tenseNames: types};
 }
 function terms(query) {
   // Les apostrophes typographiques et droites sont équivalentes dans la recherche.
   const text = query.replace(/[’‘]/g, "'");
-  return {fr: normalize(text, 'fr'), ko: normalize(text, 'ko')};
+  return {l1: normalize(text, 'l1'), l2: normalize(text, 'l2')};
 }
 function matches(forms, query) {
   return languages.some(lang => forms[lang].some(s => normalize(s.replace(/[’‘]/g, "'"), lang).includes(query[lang])));
@@ -80,43 +83,43 @@ export function renderExample(example, className = 'conjugation-examples') {
   for (const lang of languages) {
     const value = example?.[lang]?.trim();
     if (!value) continue;
-    const line = el('p', value); line.lang = lang; box.append(line);
+    const line = el('p', value); line.lang = languageCode(lang); box.append(line);
   }
   return box;
 }
 function pair(forms) {
   const row = el('div', '', 'conjugation-pair');
-  const fr = el('span', forms.fr.join(' · ') || '—');
-  fr.lang = 'fr';
-  const kr = el('span', forms.ko.join(' · ') || '—', 'ko');
-  kr.lang = 'ko';
-  row.append(fr, kr);
+  const l1 = el('span', forms.l1.join(' · ') || '—');
+  l1.lang = languageCode('l1');
+  const l2 = el('span', forms.l2.join(' · ') || '—', 'l2');
+  l2.lang = languageCode('l2');
+  row.append(l1, l2);
   return row;
 }
 function renderVerb(verb, query) {
   const article = el('article', '', 'conjugation-entry');
   const infinitif = el('div', '', 'conjugation-infinitive');
-  infinitif.append(el('h2', 'Infinitif', 'conjugation-label'), pair(verb.infinitif));
+  infinitif.append(el('h2', t('conjugation.infinitive'), 'conjugation-label'), pair(verb.infinitif));
   if (verb.description?.trim()) infinitif.append(el('p', verb.description, 'word-description'));
   article.append(infinitif);
   const group = el('details', '', 'conjugation-group');
   group.open = selectedId === verb.id;
-  const groupSummary = el('summary', 'Conjugaisons');
+  const groupSummary = el('summary', t('conjugation.forms'));
   const count = verb.temps.length;
-  groupSummary.append(el('span', `${count} temps`, 'conjugation-group-count'));
-  const matchedCount = (query.fr || query.ko) ? verb.temps.filter(tense => matches(tense, query)).length : 0;
+  groupSummary.append(el('span', plural('conjugation.tenseCount',count), 'conjugation-group-count'));
+  const matchedCount = (query.l1 || query.l2) ? verb.temps.filter(tense => matches(tense, query)).length : 0;
   if (matchedCount) {
     group.classList.add('conjugation-group-match');
-    groupSummary.append(el('span', `${matchedCount} correspondance${matchedCount > 1 ? 's' : ''}`, 'conjugation-match-label'));
+    groupSummary.append(el('span', plural('conjugation.matchCount',matchedCount), 'conjugation-match-label'));
   }
   group.append(groupSummary);
   const list = el('div', '', 'conjugation-tenses');
   for (const tense of verb.temps) {
     const card = el('details', '', 'conjugation-tense');
-    const matched = !!(query.fr || query.ko) && matches(tense, query);
+    const matched = !!(query.l1 || query.l2) && matches(tense, query);
     if (matched) card.classList.add('conjugation-match');
     const summary = el('summary', tenseNames.get(tense.tempsId));
-    if (matched) summary.append(el('span', 'Correspondance', 'conjugation-match-label'));
+    if (matched) summary.append(el('span', t('conjugation.match'), 'conjugation-match-label'));
     card.append(summary);
     const content = el('div', '', 'conjugation-tense-content');
     content.append(pair(tense));
@@ -125,7 +128,7 @@ function renderVerb(verb, query) {
     card.append(content);
     list.append(card);
   }
-  if (!verb.temps.length) list.append(el('p', 'Aucune conjugaison renseignée.', 'muted'));
+  if (!verb.temps.length) list.append(el('p', t('conjugation.emptyForms'), 'muted'));
   group.append(list);
   article.append(group);
   return article;
@@ -134,13 +137,13 @@ function render() {
   const total = results.length, pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   page = Math.max(1, Math.min(page, pageCount));
   const start = (page - 1) * PAGE_SIZE, end = Math.min(start + PAGE_SIZE, total);
-  $('conjugation-count').textContent = total ? `${total} résultat${total === 1 ? '' : 's'} · ${start + 1}–${end} affiché${end - start === 1 ? '' : 's'}` : '0 résultat';
+  $('conjugation-count').textContent = total ? rangeLabel(plural('common.results',total),start,end) : t('common.zeroResults');
   const fragment = document.createDocumentFragment(), query = terms($('conjugation-search').value);
   for (const verb of results.slice(start, end)) fragment.append(renderVerb(verb, query));
-  if (!total) fragment.append(el('p', 'Aucun verbe trouvé.', 'muted'));
+  if (!total) fragment.append(el('p', t('conjugation.empty'), 'muted'));
   $('conjugation-results').replaceChildren(fragment);
   $('conjugation-pagination').hidden = pageCount <= 1;
-  $('conjugation-page').textContent = `Page ${page} / ${pageCount}`;
+  $('conjugation-page').textContent = t('common.page',{page:page,pages:pageCount});
   $('conjugation-prev').disabled = page === 1;
   $('conjugation-next').disabled = page === pageCount;
 }
@@ -164,9 +167,7 @@ export function loadConjugations() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const response = await fetch('./data/conjugations.json');
-      if (!response.ok) throw Error(`HTTP ${response.status}`);
-      const validated = validateConjugations(await response.json(), vocabulary);
+      const validated = validateConjugations(await loadClassConjugations(), vocabulary);
       verbs = validated.verbes;
       tenseNames = validated.tenseNames;
       linkedById = new Map(verbs.map(v => [v.id, v]));
@@ -187,7 +188,7 @@ export async function openConjugation(wordId = null) {
     bound = true;
   }
   const alreadyLoaded = !!verbs;
-  if (!alreadyLoaded) $('conjugation-count').textContent = 'Chargement des conjugaisons…';
+  if (!alreadyLoaded) $('conjugation-count').textContent = t('conjugation.loading');
   $('conjugation-retry').hidden = true;
   try {
     await loadConjugations();
@@ -195,7 +196,7 @@ export async function openConjugation(wordId = null) {
       const verb = linkedById.get(wordId);
       if (verb) {
         selectedId = wordId;
-        $('conjugation-search').value = verb.infinitif.ko[0];
+        $('conjugation-search').value = verb.infinitif.l2[0];
         results = [verb]; page = 1; render();
         $('conjugation-count').scrollIntoView({block:'start'});
         return;
@@ -203,7 +204,7 @@ export async function openConjugation(wordId = null) {
     }
     if (!alreadyLoaded || !$('conjugation-results').hasChildNodes()) search();
   } catch (error) {
-    $('conjugation-count').textContent = 'Impossible de charger les conjugaisons : ' + error.message;
+    $('conjugation-count').textContent = t('conjugation.loadFailed',{error:error.message});
     $('conjugation-retry').hidden = false;
   }
 }

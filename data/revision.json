@@ -2,19 +2,23 @@
   "categories": [
     {
       "id": 1,
-      "nom": "Particules"
+      "nom": "Particules",
+      "classId": 1
     },
     {
       "id": 2,
-      "nom": "Conjugaison"
+      "nom": "Conjugaison",
+      "classId": 1
     },
     {
       "id": 3,
-      "nom": "Grammaire"
+      "nom": "Grammaire",
+      "classId": 1
     },
     {
       "id": 4,
-      "nom": "Nombres"
+      "nom": "Nombres",
+      "classId": 1
     }
   ],
   "fiches": [
@@ -23,42 +27,48 @@
       "categoryId": 1,
       "titre": "Particule 이/가",
       "description": "Particule sujet",
-      "content": "<p>La particule <strong>이/가</strong> marque notamment le sujet de la phrase. Elle peut introduire une information nouvelle ou mettre le sujet en évidence.</p><div class=\"rule\"><p><strong>이</strong> après une consonne finale (받침) : 학생 + 이 → 학생이.</p><p><strong>가</strong> après une voyelle : 친구 + 가 → 친구가.</p></div><h3>Exemples</h3><div class=\"example\"><p lang=\"ko\">학생<span class=\"highlight\">이</span> 공부해요.</p><p>L’élève étudie.</p><p lang=\"ko\">친구<span class=\"highlight\">가</span> 와요.</p><p>Un ami vient.</p></div><div class=\"tip\">Qui vient ? 누가 와요? — 친구가 와요.</div>"
+      "content": "<p>La particule <strong>이/가</strong> marque notamment le sujet de la phrase. Elle peut introduire une information nouvelle ou mettre le sujet en évidence.</p><div class=\"rule\"><p><strong>이</strong> après une consonne finale (받침) : 학생 + 이 → 학생이.</p><p><strong>가</strong> après une voyelle : 친구 + 가 → 친구가.</p></div><h3>Exemples</h3><div class=\"example\"><p lang=\"ko\">학생<span class=\"highlight\">이</span> 공부해요.</p><p>L’élève étudie.</p><p lang=\"ko\">친구<span class=\"highlight\">가</span> 와요.</p><p>Un ami vient.</p></div><div class=\"tip\">Qui vient ? 누가 와요? — 친구가 와요.</div>",
+      "classId": 1
     },
     {
       "id": 2,
       "categoryId": 1,
       "titre": "Particule 은/는",
       "description": "Particule de thème",
-      "content": "<p>Elle introduit le thème de la phrase ou marque un contraste.</p><div class=\"rule\"><p><strong>은</strong> après une consonne finale.</p><p><strong>는</strong> après une voyelle.</p></div><div class=\"example\"><p lang=\"ko\">저<span class=\"highlight\">는</span> 학생이에요.</p><p>Je suis étudiant.</p></div><div class=\"tip\">은/는 et 이/가 ne sont pas toujours interchangeables : le choix dépend notamment du contexte et de ce qu’on veut mettre en valeur.</div>"
+      "content": "<p>Elle introduit le thème de la phrase ou marque un contraste.</p><div class=\"rule\"><p><strong>은</strong> après une consonne finale.</p><p><strong>는</strong> après une voyelle.</p></div><div class=\"example\"><p lang=\"ko\">저<span class=\"highlight\">는</span> 학생이에요.</p><p>Je suis étudiant.</p></div><div class=\"tip\">은/는 et 이/가 ne sont pas toujours interchangeables : le choix dépend notamment du contexte et de ce qu’on veut mettre en valeur.</div>",
+      "classId": 1
     },
     {
       "id": 3,
       "categoryId": 1,
       "titre": "Particule 에서",
       "description": "Lieu où se déroule une action",
-      "content": "<p>Avec un lieu, <strong>에서</strong> indique notamment où une action se déroule.</p><div class=\"formula\">Lieu + 에서 + verbe d’action</div><div class=\"example\"><p lang=\"ko\">학교<span class=\"highlight\">에서</span> 공부해요.</p><p>J’étudie à l’école.</p></div><div class=\"warning\">Pour exprimer une destination avec 가다, on utilise normalement 에 : 학교에 가요.</div>"
+      "content": "<p>Avec un lieu, <strong>에서</strong> indique notamment où une action se déroule.</p><div class=\"formula\">Lieu + 에서 + verbe d’action</div><div class=\"example\"><p lang=\"ko\">학교<span class=\"highlight\">에서</span> 공부해요.</p><p>J’étudie à l’école.</p></div><div class=\"warning\">Pour exprimer une destination avec 가다, on utilise normalement 에 : 학교에 가요.</div>",
+      "classId": 1
     },
     {
       "id": 4,
       "categoryId": 2,
       "titre": "Le futur — (으)ㄹ 거예요",
       "description": "Exprimer une intention ou une prévision",
-      "content": "<p>La construction <strong>(으)ㄹ 거예요</strong> permet notamment d’exprimer une intention ou une prévision dans le registre poli courant.</p><table class=\"comparison\"><thead><tr><th>Radical</th><th>Terminaison</th><th>Exemple</th></tr></thead><tbody><tr><td>Voyelle</td><td>ㄹ 거예요</td><td>가다 → 갈 거예요</td></tr><tr><td>Consonne (sauf ㄹ)</td><td>을 거예요</td><td>먹다 → 먹을 거예요</td></tr><tr><td>ㄹ</td><td>거예요</td><td>살다 → 살 거예요</td></tr></tbody></table><div class=\"example\"><p lang=\"ko\">내일 공부<span class=\"highlight\">할 거예요</span>.</p><p>Demain, j’étudierai.</p></div><div class=\"warning\">Certains verbes sont irréguliers : 듣다 → 들을 거예요.</div>"
+      "content": "<p>La construction <strong>(으)ㄹ 거예요</strong> permet notamment d’exprimer une intention ou une prévision dans le registre poli courant.</p><table class=\"comparison\"><thead><tr><th>Radical</th><th>Terminaison</th><th>Exemple</th></tr></thead><tbody><tr><td>Voyelle</td><td>ㄹ 거예요</td><td>가다 → 갈 거예요</td></tr><tr><td>Consonne (sauf ㄹ)</td><td>을 거예요</td><td>먹다 → 먹을 거예요</td></tr><tr><td>ㄹ</td><td>거예요</td><td>살다 → 살 거예요</td></tr></tbody></table><div class=\"example\"><p lang=\"ko\">내일 공부<span class=\"highlight\">할 거예요</span>.</p><p>Demain, j’étudierai.</p></div><div class=\"warning\">Certains verbes sont irréguliers : 듣다 → 들을 거예요.</div>",
+      "classId": 1
     },
     {
       "id": 5,
       "categoryId": 3,
       "titre": "Les verbes irréguliers en ㄷ",
       "description": "Modification du radical",
-      "content": "<p>Pour certains verbes dont le radical se termine par ㄷ, celui-ci devient ㄹ devant une terminaison commençant par une voyelle.</p><div class=\"example\"><p>듣다 → 들어요 (écouter)</p><p>걷다 → 걸어요 (marcher)</p></div><div class=\"warning\">Tous les verbes en ㄷ ne sont pas irréguliers : 받다 → 받아요 (recevoir).</div>"
+      "content": "<p>Pour certains verbes dont le radical se termine par ㄷ, celui-ci devient ㄹ devant une terminaison commençant par une voyelle.</p><div class=\"example\"><p>듣다 → 들어요 (écouter)</p><p>걷다 → 걸어요 (marcher)</p></div><div class=\"warning\">Tous les verbes en ㄷ ne sont pas irréguliers : 받다 → 받아요 (recevoir).</div>",
+      "classId": 1
     },
     {
       "id": 6,
       "categoryId": 4,
       "titre": "Les nombres sino-coréens",
       "description": "Dates, prix et numéros",
-      "content": "<p>Les nombres sino-coréens sont utilisés notamment pour les dates, les prix et les numéros de téléphone.</p><div class=\"rule\">일, 이, 삼, 사, 오, 육, 칠, 팔, 구, 십</div><div class=\"example\"><p lang=\"ko\">삼천 원</p><p>3 000 wons.</p></div>"
+      "content": "<p>Les nombres sino-coréens sont utilisés notamment pour les dates, les prix et les numéros de téléphone.</p><div class=\"rule\">일, 이, 삼, 사, 오, 육, 칠, 팔, 구, 십</div><div class=\"example\"><p lang=\"ko\">삼천 원</p><p>3 000 wons.</p></div>",
+      "classId": 1
     }
   ]
 }

@@ -12,12 +12,15 @@ const radios=[...html.matchAll(/name="mode" value="([^"]+)"/g)].map(m=>Object.as
 radios[0].checked=true;
 const tabs=['dictionary','conjugation','training','stats'].map(tab=>Object.assign(new Element('button'),{dataset:{tab}}));
 const $=id=>elements.get(id);const selectMode=value=>{radios.forEach(r=>r.checked=r.value===value);return radios.find(r=>r.checked).fire('change');};
-globalThis.document={getElementById:$,createElement:t=>new Element(t),createDocumentFragment:()=>new Element('fragment'),querySelector:q=>q.includes(':checked')?radios.find(r=>r.checked):radios.find(r=>q.includes(`value="${r.value}"`)),querySelectorAll:q=>q==='nav button'?tabs:radios};
-globalThis.location={pathname:'/hangeul/'};globalThis.confirm=()=>true;
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{languages:['fr-FR']}});
+globalThis.document={documentElement:{},getElementById:$,createElement:t=>new Element(t),createDocumentFragment:()=>new Element('fragment'),querySelector:q=>q.includes(':checked')?radios.find(r=>r.checked):radios.find(r=>q.includes(`value="${r.value}"`)),querySelectorAll:q=>q==='nav button'?tabs:q==='input[name=mode]'?radios:[]};
+globalThis.location={pathname:'/hangeul/',search:'?class=1'};globalThis.confirm=()=>true;
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
-const vocabulary=[{id:2,fr:['apprendre'],ko:['배우다']},{id:5,fr:['écouter'],ko:['듣다']}];
-const conjugations={temps:[{id:1,nom:'Présent'},{id:3,nom:'Futur'},{id:4,nom:'Vide'}],conjugaisons:[{wordId:2,temps:[{tempsId:1,fr:["j'apprends"],ko:['배워요']},{tempsId:3,fr:["j'apprendrai"],ko:['배울 거예요']}]},{wordId:5,temps:[]}]};
-globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('vocabulary')?vocabulary:conjugations});
+const vocabulary=[{id:2,l1:['apprendre'],l2:['배우다']},{id:5,l1:['écouter'],l2:['듣다']}];
+const conjugations={temps:[{id:1,nom:'Présent'},{id:3,nom:'Futur'},{id:4,nom:'Vide'}],conjugaisons:[{wordId:2,temps:[{tempsId:1,l1:["j'apprends"],l2:['배워요']},{tempsId:3,l1:["j'apprendrai"],l2:['배울 거예요']}]},{wordId:5,temps:[]}]};
+for(const w of vocabulary){w.classId=1;w.conjugable=true;}for(const t of conjugations.temps)t.classId=1;
+const classes=[{id:1,name:'Coréen',l1:{name:'Français',code:'fr',ignoreCase:true,ignoreAccents:true},l2:{name:'Coréen',code:'ko',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:true,revision:true}}];
+globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('/locales/')?JSON.parse(readFileSync(new URL(url,import.meta.url),'utf8')):url.includes('classes')?classes:url.includes('vocabulary')?vocabulary:url.includes('revision')?{categories:[],fiches:[]}:conjugations});
 const settle=()=>new Promise(r=>setImmediate(r));const payload=()=>JSON.parse([...storage.values()][0]);
 await import('./app.js?first');await settle();await settle();
 assert.equal($('loading').hidden,true);assert.ok($('start').handlers.click);
@@ -25,21 +28,21 @@ tabs.find(t=>t.dataset.tab==='training').fire('click');await selectMode('conj-te
 assert.equal($('tense-picker').hidden,false);assert.equal($('training-tense').children.length,3);assert.equal($('training-tense').children[2].disabled,true);
 $('training-tense').value='3';await $('start').fire('click');await settle();
 assert.equal($('prompt').textContent,'apprendre');assert.equal($('quiz-tense').textContent,'Futur');$('answer').value='wrong';$('answer-form').fire('submit');
-assert.equal(payload().conjugationStats['2/3:fr:apprendre'].errors,1);assert.deepEqual(payload().stats,{});assert.match($('feedback').textContent,/배울 거예요/);
+assert.equal(payload().conjugationStats['2/3:l1:apprendre'].errors,1);assert.deepEqual(payload().stats,{});assert.match($('feedback').textContent,/배울 거예요/);
 const saved=payload().conjugationSessions['conj-tense:3'];assert.equal(saved.result.correct,false);
 // Reload using the same persisted state; question, feedback and counter must survive.
-await import('./app.js?reload');await settle();await settle();assert.equal($('prompt').textContent,'apprendre');assert.equal($('quiz-tense').textContent,'Futur');assert.equal($('feedback').hidden,false);assert.equal(payload().conjugationStats['2/3:fr:apprendre'].errors,1);
+await import('./app.js?reload');await settle();await settle();assert.equal($('prompt').textContent,'apprendre');assert.equal($('quiz-tense').textContent,'Futur');assert.equal($('feedback').hidden,false);assert.equal(payload().conjugationStats['2/3:l1:apprendre'].errors,1);
 $('change-mode').fire('click');await selectMode('conj-tense');await settle();$('training-tense').value='1';await $('start').fire('click');await settle();assert.equal($('quiz-tense').textContent,'Présent');$('answer').value='배워요';$('answer-form').fire('submit');assert.equal(payload().conjugationSessions['conj-tense:1'].result.correct,true);assert.deepEqual(payload().conjugationSessions['conj-tense:3'],saved);
-$('change-mode').fire('click');await selectMode('conj-ko');await $('start').fire('click');await settle();const prompt=$('prompt').textContent;assert.ok(['배워요','배울 거예요'].includes(prompt));assert.equal($('quiz-tense').hidden,true);$('answer').value=prompt==='배워요'?"j'apprends":"j'apprendrai";$('answer-form').fire('submit');assert.equal(payload().conjugationSessions['conj-ko'].result.correct,true);
-$('change-mode').fire('click');await selectMode('conj-fr');await $('start').fire('click');await settle();assert.ok(['Présent','Futur'].includes($('quiz-tense').textContent));assert.equal($('prompt').textContent,'apprendre');
-$('change-mode').fire('click');await selectMode('fr');await $('start').fire('click');await settle();assert.equal($('quiz-tense').hidden,true);$('answer').value='wrong';$('answer-form').fire('submit');assert.equal(Object.values(payload().stats)[0].errors,1);assert.equal(payload().conjugationStats['2/3:fr:apprendre'].errors,1);
+$('change-mode').fire('click');await selectMode('conj-l2');await $('start').fire('click');await settle();const prompt=$('prompt').textContent;assert.ok(['배워요','배울 거예요'].includes(prompt));assert.equal($('quiz-tense').hidden,true);$('answer').value=prompt==='배워요'?"j'apprends":"j'apprendrai";$('answer-form').fire('submit');assert.equal(payload().conjugationSessions['conj-l2'].result.correct,true);
+$('change-mode').fire('click');await selectMode('conj-l1');await $('start').fire('click');await settle();assert.ok(['Présent','Futur'].includes($('quiz-tense').textContent));assert.equal($('prompt').textContent,'apprendre');
+$('change-mode').fire('click');await selectMode('l1');await $('start').fire('click');await settle();assert.equal($('quiz-tense').hidden,true);$('answer').value='wrong';$('answer-form').fire('submit');assert.equal(Object.values(payload().stats)[0].errors,1);assert.equal(payload().conjugationStats['2/3:l1:apprendre'].errors,1);
 console.log('OK : intégration simulée des quatre parcours, restauration de correction, sessions par temps et séparation des compteurs.');
 
 // Seed the reverse direction using an ordinary session, and then work both errors.
-$('change-mode').fire('click');await selectMode('conj-ko');await $('start').fire('click');await settle();
+$('change-mode').fire('click');await selectMode('conj-l2');await $('start').fire('click');await settle();
 $('next').fire('click');const reversePrompt=$('prompt').textContent;
 $('answer').value='wrong';$('answer-form').fire('submit');
-const reverseKey=`2/${reversePrompt==='배워요'?1:3}:ko:${reversePrompt}`;
+const reverseKey=`2/${reversePrompt==='배워요'?1:3}:l2:${reversePrompt}`;
 assert.equal(payload().conjugationStats[reverseKey].errors,1);
 $('change-mode').fire('click');
 const previous=payload();await selectMode('conj-errors');await $('start').fire('click');await settle();
@@ -63,7 +66,7 @@ assert.equal(used.size,2);
 assert.equal($('quiz').hidden,true);assert.equal($('errors-empty').hidden,false);
 assert.equal($('errors-empty-title').textContent,'Aucune conjugaison en erreur !');
 assert.equal(payload().conjugationStats[reverseKey].errors,0);
-assert.equal(payload().conjugationStats['2/3:fr:apprendre'].errors,0);
+assert.equal(payload().conjugationStats['2/3:l1:apprendre'].errors,0);
 assert.deepEqual(payload().conjugationSessions,previous.conjugationSessions);
 assert.deepEqual(payload().sessions,previous.sessions);assert.deepEqual(payload().stats,previous.stats);
 // Refresh does not resume a special error queue.

@@ -1,7 +1,9 @@
-import {normalize} from './engine.js';
+import {t, plural, rangeLabel} from './i18n.js';
+import {loadClassRevision} from './data-service.js';
+import {normalizeSearch as normalize} from './engine.js';
 const PAGE_SIZE = 10;
 const $ = id => document.getElementById(id);
-const norm = text => normalize(text, 'fr');
+const norm = text => normalize(text, 'l1');
 const tags = new Set('p div span h2 h3 h4 h5 h6 strong b em i u s mark small sub sup br hr ul ol li dl dt dd blockquote pre code table caption thead tbody tfoot tr th td'.split(' '));
 const blocked = new Set('script style iframe object embed svg math template link meta base noscript form input button select textarea img video audio source'.split(' '));
 const classes = new Set('rule example highlight warning tip formula comparison'.split(' '));
@@ -32,12 +34,12 @@ export function prepareContent(html) {
   return {fragment,text:text.join('').replace(/\s+/gu,' ').trim()};
 }
 export function validateRevision(data, prepare=prepareContent){
-  if(!data||!Array.isArray(data.categories)||!Array.isArray(data.fiches))throw Error('Format attendu : categories et fiches.');
+  if(!data||!Array.isArray(data.categories)||!Array.isArray(data.fiches))throw Error(t('error.revisionFormat'));
   const categories=new Map(), ids=new Set();
   const validId=id=>Number.isSafeInteger(id)&&id>0;
-  for(const c of data.categories){if(!c||!validId(c.id)||categories.has(c.id)||typeof c.nom!=='string'||!c.nom.trim())throw Error('Catégorie invalide ou dupliquée.');categories.set(c.id,c.nom.trim());}
+  for(const c of data.categories){if(!c||!validId(c.id)||categories.has(c.id)||typeof c.nom!=='string'||!c.nom.trim())throw Error(t('error.invalidCategory'));categories.set(c.id,c.nom.trim());}
   const fiches=data.fiches.map(f=>{
-    if(!f||!validId(f.id)||ids.has(f.id)||typeof f.titre!=='string'||!f.titre.trim()||typeof f.content!=='string'||!f.content.trim()|| (f.description!==undefined&&typeof f.description!=='string') || (f.categoryId!=null&&!categories.has(f.categoryId)))throw Error('Fiche invalide ou catégorie inconnue : '+(f?.id??'?'));
+    if(!f||!validId(f.id)||ids.has(f.id)||typeof f.titre!=='string'||!f.titre.trim()||typeof f.content!=='string'||!f.content.trim()|| (f.description!==undefined&&typeof f.description!=='string') || (f.categoryId!=null&&!categories.has(f.categoryId)))throw Error(t('error.sheet',{id:f?.id??'?'}));
     ids.add(f.id);const content=prepare(f.content);const category=categories.get(f.categoryId)||'';
     return {...f,category,fragment:content.fragment,search:norm([f.titre,f.description||'',category,content.text].join(' '))};
   });
@@ -58,8 +60,8 @@ function bind(){
 }
 function renderCategories(){
   const group=$('revision-categories');group.replaceChildren();
-  const choices=[['all','Toutes'],...data.categories];
-  if(data.fiches.some(f=>f.categoryId==null))choices.push(['none','Sans catégorie']);
+  const choices=[['all',t('revision.all')],...data.categories];
+  if(data.fiches.some(f=>f.categoryId==null))choices.push(['none',t('revision.uncategorized')]);
   group.hidden=choices.length===1;
   for(const [id,title] of choices){const b=el('button',title,'revision-category');b.type='button';b.setAttribute('aria-pressed',String(category===id));b.addEventListener('click',()=>{category=id;renderCategories();search();});group.append(b);}
 }
@@ -67,7 +69,7 @@ function search(reset=true){if(!data)return;if(reset){page=1;openIds.clear();}re
 function render(){
   const total=results.length,pages=Math.max(1,Math.ceil(total/PAGE_SIZE));page=Math.max(1,Math.min(page,pages));
   const start=(page-1)*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,total);
-  $('revision-count').textContent=total?`${total} fiche${total===1?'':'s'} · ${start+1}–${end} affichée${end-start===1?'':'s'}`:'0 fiche';
+  $('revision-count').textContent=total?rangeLabel(plural('revision.count',total),start,end,'revision.displayed'):t('revision.zero');
   const frag=document.createDocumentFragment();
   for(const f of results.slice(start,end)){
     const details=el('details','','revision-entry');details.open=openIds.has(f.id);
@@ -77,14 +79,14 @@ function render(){
     const body=el('div','','revision-content');body.append(f.fragment.cloneNode(true));details.append(summary,body);
     details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)openIds.add(f.id);else openIds.delete(f.id);});frag.append(details);
   }
-  if(!total)frag.append(el('p','Aucune fiche trouvée.','muted'));
+  if(!total)frag.append(el('p',t('revision.empty'),'muted'));
   $('revision-results').replaceChildren(frag);$('revision-pagination').hidden=pages<=1;
-  $('revision-page').textContent=`Page ${page} / ${pages}`;$('revision-prev').disabled=page===1;$('revision-next').disabled=page===pages;
+  $('revision-page').textContent=t('common.page',{page:page,pages:pages});$('revision-prev').disabled=page===1;$('revision-next').disabled=page===pages;
 }
 function changePage(offset){const next=page+offset;if(next<1||next>Math.ceil(results.length/PAGE_SIZE))return;page=next;render();$('revision-count').scrollIntoView({block:'start'});}
 export async function openRevision(){
   bind();if(data)return;if(loading)return loading;
-  $('revision-count').textContent='Chargement des fiches…';$('revision-retry').hidden=true;
-  loading=(async()=>{try{const response=await fetch('./data/revision.json');if(!response.ok)throw Error(`HTTP ${response.status}`);data=validateRevision(await response.json());renderCategories();search();}catch(error){data=null;$('revision-count').textContent='Impossible de charger les fiches : '+error.message;$('revision-retry').hidden=false;}finally{loading=null;}})();
+  $('revision-count').textContent=t('revision.loading');$('revision-retry').hidden=true;
+  loading=(async()=>{try{data=validateRevision(await loadClassRevision());renderCategories();search();}catch(error){data=null;$('revision-count').textContent=t('revision.loadFailed',{error:error.message});$('revision-retry').hidden=false;}finally{loading=null;}})();
   return loading;
 }
