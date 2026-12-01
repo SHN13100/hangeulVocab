@@ -1,21 +1,32 @@
-# Hangeul — carnet de vocabulaire
+# Kongbu — Mon carnet d’apprentissage
 
-Application statique sans dépendances, compatible GitHub Pages.
+Application statique multiclasse et multilingue (interface française et anglaise), utilisable hors connexion après installation de la PWA. Aucun framework ni dépendance externe.
 
-## Déploiement
-Copier le contenu de ce dossier à la racine du dépôt (index.html doit être à la racine). Dans Settings → Pages, choisir Deploy from a branch, main, / (root). Le dépôt doit être public avec GitHub Free.
+## Démarrage local
 
-## Test local
-Depuis le dossier : `python3 -m http.server 8000`, puis ouvrir http://localhost:8000. Ne pas ouvrir index.html via file:// (fetch et modules nécessitent HTTP).
+Depuis la racine du projet : `python3 -m http.server 8000`, puis ouvrir http://localhost:8000/. Ne pas ouvrir directement `index.html` via `file://`.
+
+Administration locale : `python3 admin-local/server.py`, puis http://127.0.0.1:8765/. Voir `admin-local/README.md` et `CLASSES-ADMIN.md`.
 
 ## Données
-Éditer data/vocabulary.json. Chaque entrée a un id entier positif unique et stable, et deux listes de traductions fr et ko non vides. Le premier élément de chaque liste est la forme proposée, les autres sont acceptés comme réponses et recherchables. Les homonymes partageant une forme proposée acceptent toutes les traductions correspondantes. Ne jamais réutiliser les anciens identifiants. Le dictionnaire d'exemple contient 20 entrées, à enrichir. Les accents et la casse en français ne sont pas discriminants, mais les espaces internes (hors espaces multiples), la ponctuation et la conjugaison le sont. Le coréen est normalisé Unicode NFC.
 
-## Entraînement
-Un paquet mélangé contient une occurrence de chaque entrée. En mode mixte, les directions sont attribuées aussi équitablement que possible à chaque paquet, puis mélangées. Après trois questions de base, une question supplémentaire est tirée parmi les mots difficiles, avec une probabilité proportionnelle à leur compteur dans le sens autorisé. Le paquet de base reste intact. Le même identifiant est évité consécutivement lorsque possible. Les deux sens sont mémorisés séparément. Après deux bonnes réponses successives pour une même paire identifiant/sens, le compteur baisse d'un point (plancher zéro), et la série repart à zéro. Une erreur augmente le compteur et réinitialise la série. Toute réponse validée est enregistrée immédiatement. Le bouton Suivant est requis après chaque réponse. Chaque mode garde sa file de mots, sa question en cours, la réponse saisie et les compteurs de session. Le rafraîchissement reprend le dernier écran et la question en cours. Mélanger recommence uniquement la file du mode actuel, sans effacer les points d’erreur ni les statistiques de session. Les mots nouvellement ajoutés rejoignent le prochain paquet, ou immédiatement après un mélange manuel.
+Les fichiers `data/classes.json`, `data/vocabulary.json`, `data/conjugations.json` et `data/revision.json` contiennent les ressources de toutes les classes. Les intitulés L1/L2 sont libres et indépendants de la langue de l'interface. Les mots, temps, catégories et fiches sont liés à leur classe par des identifiants stables ; les conjugaisons référencent les mots et les temps. Utiliser de préférence l'éditeur local plutôt que modifier les JSON à la main. Le booléen `conjugable` contrôle l'utilisation des conjugaisons sans supprimer les données.
 
-## Sauvegarde
-localStorage, propre au navigateur, à l'appareil et à l'origine. Pas de synchronisation automatique. Export/import JSON depuis Statistiques (l'import remplace la progression et demande confirmation). Le fichier peut être transféré via iCloud Drive ou AirDrop. Safari peut supprimer le stockage local ; exporter régulièrement. L'application n'inclut ni service worker ni mode hors ligne garanti. Ne pas ouvrir simultanément plusieurs sessions de révision dans différents onglets du même site : le dernier enregistrement pourrait écraser le précédent.
+## Progression
 
-## Tests du moteur
-Avec Node.js : `node --experimental-default-type=module test-engine.mjs` (Node 22+). Aucun paquet à installer.
+Le navigateur conserve les statistiques et les sessions par classe sous le préfixe `kongbu-progress:v1:`. Aucun compte ni synchronisation entre appareils. Les exports de progression v3 sont importables pour la classe correspondante. Exporter régulièrement pour se prémunir contre une perte de stockage local.
+
+## Publication
+
+Publier les fichiers du client dans GitHub Pages (branche et dossier configurés pour le dépôt). Ne pas publier l'administration locale ni les sauvegardes. Publier ensemble les ressources liées. Les contenus pédagogiques sont publics sur un site statique public ; ne pas y inclure de données confidentielles.
+
+Incrémenter `APP_VERSION` dans `version.js` pour toute modification du moteur, du CSS ou des traductions. Pas d'incrément nécessaire pour une modification des seuls contenus pédagogiques. Voir `PWA.md` et `BRANDING.md` pour le cache, les mises à jour et l'identité technique.
+
+## Tests
+
+Node.js 22+ et Python 3, depuis la racine :
+
+```sh
+for f in test-*.mjs; do node --experimental-default-type=module "$f" || exit 1; done
+python3 test-classes-backend.py
+```

@@ -19,7 +19,7 @@ configureLocale('en',en,fr);
 assert.equal(t('training.answerIn',{language:'Toto {language}'}),'Your answer — Toto {language}');
 assert.equal(plural('stats.points',1),'1 point');assert.equal(plural('stats.points',2),'2 points');
 assert.equal(rangeLabel(plural('common.results',12),10,12),'12 results · 11–12 shown');
-assert.equal(t('admin.word.conjugable'),'Conjugatable word');assert.equal(t('app.name'),'Memoa');assert.equal(t('app.title'),'Memoa · Review');
+assert.equal(t('admin.word.conjugable'),'Conjugatable word');assert.equal(t('app.name'),'Kongbu');assert.equal(t('app.title'),'Kongbu · Review');
 assert.equal(normalizeText('AÑO',{ignoreCase:true,ignoreAccents:false}),'año');
 configureLocale('en',{'nav.training':'Practice'},fr);assert.equal(t('nav.dictionary'),'Dictionnaire');
 configureLocale('fr',fr);assert.equal(t('admin.word.conjugable'),'Mot conjugable');assert.equal(plural('stats.points',0),'0 points');

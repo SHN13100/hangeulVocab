@@ -1,7 +1,7 @@
 // A snapshot is one validated, immutable-by-convention set of all course data.
 // This module has no DOM, locale, active class or persistence dependency.
 export const DATA_NAMES = Object.freeze(['classes','vocabulary','conjugations','revision']);
-export const SNAPSHOT_PATH = './data/__memoa_snapshot__.json';
+export const SNAPSHOT_PATH = './data/__kongbu_snapshot__.json';
 const idOK = id => Number.isSafeInteger(id) && id > 0;
 const textOK = s => typeof s === 'string' && !!s.trim();
 const objectOK = o => !!o && typeof o === 'object' && !Array.isArray(o);

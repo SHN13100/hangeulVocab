@@ -1,4 +1,4 @@
-import {APP_ID,storagePath} from './app-config.js';
+import {APP_NAME,APP_ID,storagePath} from './app-config.js';
 import {initPWA} from './pwa.js';
 import {t, plural, rangeLabel, initI18n, applyTranslations, changeUILanguage, uiLanguage} from './i18n.js';
 import {currentClass,setClass,hasFeature,progressKey} from './class-context.js';
@@ -371,7 +371,7 @@ async function renderConjugationStats(){
     $(prefix+'-count').textContent=t('stats.conjUnavailable',{error:error.message});
   }
 }
-function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=APP_ID+'-class-'+currentClass().id+'-progress-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=APP_NAME.toLowerCase()+'-class-'+currentClass().id+'-progress-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function importStats(e){
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{
