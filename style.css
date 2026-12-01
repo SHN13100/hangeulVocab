@@ -148,13 +148,17 @@ fieldset > .training-group-label:first-of-type { margin-top: 0; }
 }
 
 /* Navigation principale et sous-navigation Ressources. */
+header { align-items:flex-start; margin:0 auto; }
 .navigation-group { display:grid; gap:9px; min-width:0; }
 .navigation-group nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
 .navigation-group nav button { font-size:14px; padding:10px 8px; min-height:44px; white-space:nowrap; }
 .resource-navigation { background:var(--surface); padding:4px; border:1px solid var(--line); border-radius:12px; }
 .resource-navigation button[aria-current] { background:var(--green); color:white; }
+/* Keep the primary navigation aligned without reserving submenu space. */
+.main-navigation { min-height:48px; align-items:center; }
 @media(max-width:600px){
   .navigation-group { width:100%; }
+  .main-navigation { min-height:44px; }
   .navigation-group nav button { font-size:13px; padding:10px 2px; }
 }
 /* Fiches de révision */
