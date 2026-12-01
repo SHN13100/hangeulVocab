@@ -18,6 +18,9 @@ const SAVED_MODES=['fr','ko','mixed'];
 const RESOURCE_TABS=['dictionary','conjugation','revision'];
 const TABS=[...RESOURCE_TABS,'training','stats'];
 let resourceTab='dictionary';
+let trainingGroup='vocabulary';
+const groupForMode=m=>isConjugationMode(m)?'conjugation':'vocabulary';
+const TRAINING_GROUPS=['vocabulary','conjugation'];
 const PAGE_SIZE = 10;
 let dictionaryPage = 1;
 let dictionaryResults = [];
@@ -36,7 +39,7 @@ function snapshotSession(){
 }
 function payload(){
   snapshotSession();
-  return {version:2,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
+  return {version:2,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,trainingGroup,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
 }
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(payload()));}catch{notice('Sauvegarde locale indisponible. Exporte ta progression avant de fermer cette page.');}}
 function loadProgress(data){
@@ -63,11 +66,29 @@ function loadProgress(data){
   }
   activeTab=TABS.includes(data.activeTab)?data.activeTab:'dictionary';
   resourceTab=RESOURCE_TABS.includes(activeTab)?activeTab:RESOURCE_TABS.includes(data.resourceTab)?data.resourceTab:'dictionary';
+  trainingGroup=TRAINING_GROUPS.includes(data.trainingGroup)?data.trainingGroup:groupForMode(mode);
   resumeQuiz=!isErrorMode() && data.quizOpen===true && !!getSession();
 }
 function restore(){try{const raw=localStorage.getItem(STORAGE);if(raw)loadProgress(JSON.parse(raw));}catch{notice('La sauvegarde locale n’a pas pu être lue.');}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
+function renderTrainingNavigation(){
+  $('training-navigation').hidden=activeTab!=='training';
+  $('training-vocabulary-modes').hidden=trainingGroup!=='vocabulary';
+  $('training-conjugation-modes').hidden=trainingGroup!=='conjugation';
+  document.querySelectorAll('nav button').forEach(b=>{
+    if(!b.dataset.tab.startsWith('training-'))return;
+    if(activeTab==='training'&&b.dataset.tab==='training-'+trainingGroup)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+    b.disabled=opening;
+  });
+}
 function show(tab,wordId=null){
+  if(tab==='training-vocabulary'||tab==='training-conjugation'){
+    if(opening)return;
+    const group=tab.slice('training-'.length);
+    if(group!==trainingGroup){persist();trainingGroup=group;resetQuiz();}
+    tab='training';
+  }
   if(tab==='resources')tab=resourceTab;
   if(!TABS.includes(tab))return;
   activeTab=tab;
@@ -80,6 +101,7 @@ function show(tab,wordId=null){
     else if(b.dataset.tab==='resources'&&inResources)b.setAttribute('aria-current','true');
     else b.removeAttribute('aria-current');
   });
+  renderTrainingNavigation();
   if(tab==='stats')renderStats();
   if(tab==='conjugation')openConjugation(wordId);
   if(tab==='dictionary')refreshConjugations();
@@ -174,14 +196,14 @@ async function refreshTensePicker(){
 }
 async function start(){
   if(opening)return;
-  const selected=selectedMode();opening=true;$('start').disabled=true;$('training-status').hidden=true;
+  const selected=selectedMode();opening=true;renderTrainingNavigation();$('start').disabled=true;$('training-status').hidden=true;
   try{
     if(selected==='conj-tense'&&!Number($('training-tense').value)){
       await refreshTensePicker();
       if(!Number($('training-tense').value))return;
     }
     await openMode(selected,true,selected==='conj-tense'?Number($('training-tense').value):null);
-  }finally{opening=false;if(!$('setup').hidden)refreshTensePicker();else $('start').disabled=false;}
+  }finally{opening=false;renderTrainingNavigation();if(!$('setup').hidden)refreshTensePicker();else $('start').disabled=false;}
 }
 async function openMode(selected,focus=true,tenseId=selectedTense){
   let pool=words;
@@ -192,7 +214,7 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
       if(selected!=='conj-errors'&&!pool.length)throw Error('Aucune conjugaison renseignée pour ce mode.');
     }catch(error){$('training-status').textContent=error.message;$('training-status').hidden=false;return false;}
   }
-  mode=selected;if(mode==='conj-tense')selectedTense=tenseId;document.querySelector(`input[name=mode][value="${mode}"]`).checked=true;
+  mode=selected;trainingGroup=groupForMode(mode);renderTrainingNavigation();if(mode==='conj-tense')selectedTense=tenseId;document.querySelector(`input[name=mode][value="${mode}"]`).checked=true;
   quizWords=pool;scheduler=makeScheduler();
   current=null;answered=false;result=null;correctCount=wrongCount=0;
   $('setup').hidden=true;$('quiz').hidden=false;$('errors-empty').hidden=true;
@@ -345,6 +367,6 @@ async function importStats(e){
     show('stats');renderStats();notice('Progression importée.');
   }catch(err){notice('Import impossible : '+err.message);}
 }
-function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;document.querySelector(`input[name=mode][value="${mode}"]`).checked=true;refreshTensePicker();}
-async function init(){try{const response=await fetch('./data/vocabulary.json');if(!response.ok)throw Error(`HTTP ${response.status}`);const data=await response.json();const ids=new Set();if(!Array.isArray(data)||!data.length)throw Error('Dictionnaire vide ou invalide.');for(const w of data){if(!w||!Number.isSafeInteger(w.id)||w.id<1||ids.has(w.id)||!['fr','ko'].every(lang=>Array.isArray(w[lang])&&w[lang].length&&w[lang].every(s=>typeof s==='string'&&s.trim())))throw Error('Entrée de vocabulaire invalide ou identifiant dupliqué.');if(w.description!==undefined && typeof w.description!=='string')throw Error('Description invalide pour le mot '+w.id+'.');if(w.type!==undefined && typeof w.type!=='string')throw Error('Type invalide pour le mot '+w.id+'.');if(!validateExample(w.exemple))throw Error('Exemple invalide pour le mot '+w.id+'.');ids.add(w.id);}words=data;configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{$('training-status').hidden=true;refreshTensePicker();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm('Effacer tous les points et séries de bonnes réponses ?')){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);}catch(err){notice('Impossible de charger le dictionnaire : '+err.message);}finally{$('loading').hidden=true;}}
+function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;const selection=groupForMode(mode)===trainingGroup?mode:trainingGroup==='conjugation'?'conj-fr':'fr';document.querySelector(`input[name=mode][value="${selection}"]`).checked=true;renderTrainingNavigation();refreshTensePicker();}
+async function init(){try{const response=await fetch('./data/vocabulary.json');if(!response.ok)throw Error(`HTTP ${response.status}`);const data=await response.json();const ids=new Set();if(!Array.isArray(data)||!data.length)throw Error('Dictionnaire vide ou invalide.');for(const w of data){if(!w||!Number.isSafeInteger(w.id)||w.id<1||ids.has(w.id)||!['fr','ko'].every(lang=>Array.isArray(w[lang])&&w[lang].length&&w[lang].every(s=>typeof s==='string'&&s.trim())))throw Error('Entrée de vocabulaire invalide ou identifiant dupliqué.');if(w.description!==undefined && typeof w.description!=='string')throw Error('Description invalide pour le mot '+w.id+'.');if(w.type!==undefined && typeof w.type!=='string')throw Error('Type invalide pour le mot '+w.id+'.');if(!validateExample(w.exemple))throw Error('Exemple invalide pour le mot '+w.id+'.');ids.add(w.id);}words=data;configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm('Effacer tous les points et séries de bonnes réponses ?')){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);}catch(err){notice('Impossible de charger le dictionnaire : '+err.message);}finally{$('loading').hidden=true;}}
 init();

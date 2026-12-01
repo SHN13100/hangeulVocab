@@ -196,3 +196,7 @@ header { align-items:flex-start; margin:0 auto; }
 .revision-content blockquote { margin:12px 0; padding-left:12px; border-left:3px solid var(--line); }
 .revision-panel .pagination span { text-align:center; font-variant-numeric:tabular-nums; }
 @media(max-width:600px){.revision-entry > summary{padding:12px;}.revision-content{padding:12px;}.revision-category-label{margin-left:22px;}.revision-panel .pagination span{font-size:12px;}}
+
+/* Sous-navigation Entraînement : même présentation que Ressources. */
+.navigation-group .training-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.training-navigation button:disabled { cursor: default; opacity: .7; }

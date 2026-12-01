@@ -19,8 +19,8 @@
     ],
     "description": "... de quelque chose ou de quelqu'un",
     "exemple": {
-        "fr": "J'apprends le coréen.",
-        "ko": "한국어를 배워요."
+      "fr": "J'apprends le coréen.",
+      "ko": "한국어를 배워요."
     }
   },
   {
@@ -31,7 +31,13 @@
     ],
     "ko": [
       "가르치다"
-    ]
+    ],
+    "type": "verbe",
+    "description": "",
+    "exemple": {
+      "fr": "",
+      "ko": ""
+    }
   },
   {
     "id": 4,
