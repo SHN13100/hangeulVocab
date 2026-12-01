@@ -34,9 +34,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   await self.clients.claim();
 })()));
 self.addEventListener('message',event=>{
-  // v30 transition only: accept commands from already loaded v28/v29 clients.
-  const type=event.data?.type;
-  if(type===UPDATE_MESSAGE||type==='MEMOA_SKIP_WAITING'||type==='KONGBU_SKIP_WAITING')event.waitUntil(self.skipWaiting());
+  if(event.data?.type===UPDATE_MESSAGE)event.waitUntil(self.skipWaiting());
 });
 let refreshing=null;
 function snapshotResponse(){

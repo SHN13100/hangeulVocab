@@ -1,21 +1,62 @@
 import {APP_NAME,UPDATE_MESSAGE} from './app-config.js';
-import {t} from './i18n.js';
+import {t,detectUILanguage,preferenceKey} from './i18n.js';
 import {APP_VERSION} from './version.js';
 import {usingCachedData} from './data-service.js';
+// The recovery UI must work even when translation catalogs are unavailable.
+// Only the essential PWA controls have embedded fallback text.
+const RECOVERY_TEXT = {
+  "fr": {
+    "pwa.version": "Version {version}",
+    "pwa.offline": "Mode hors connexion",
+    "pwa.cachedData": "Données en cache",
+    "pwa.updateReady": "Une nouvelle version est disponible.",
+    "pwa.updateHelp": "Ta progression sera conservée.",
+    "pwa.later": "Plus tard",
+    "pwa.apply": "Mettre à jour",
+    "pwa.updating": "Mise à jour en cours…",
+    "pwa.updateFailed": "La mise à jour n’a pas abouti. Réessaie.",
+    "pwa.saveFailed": "Impossible de sauvegarder ta progression. La mise à jour est suspendue."
+  },
+  "en": {
+    "pwa.version": "Version {version}",
+    "pwa.offline": "Offline mode",
+    "pwa.cachedData": "Cached data",
+    "pwa.updateReady": "A new version is available.",
+    "pwa.updateHelp": "Your progress will be kept.",
+    "pwa.later": "Later",
+    "pwa.apply": "Update",
+    "pwa.updating": "Updating…",
+    "pwa.updateFailed": "The update did not complete. Please try again.",
+    "pwa.saveFailed": "Unable to save your progress. The update has been paused."
+  }
+};
+function recoveryLanguage(){
+  let saved;
+  try{saved=localStorage.getItem(preferenceKey(location.pathname));}catch{}
+  return detectUILanguage(saved,globalThis.navigator?.languages??[globalThis.navigator?.language]);
+}
+function pwaText(key,params={}){
+  const translated=t(key,params);
+  if(translated!==key)return translated;
+  return (RECOVERY_TEXT[recoveryLanguage()][key]??key).replace(/\{(\w+)\}/g,(match,name)=>Object.hasOwn(params,name)?String(params[name]):match);
+}
 // All devices use the same standard browser lifecycle events. No periodic checks.
 export function initPWA({save=()=>true}={}){
   const $=id=>document.getElementById(id);
-  $('app-version').textContent=t('pwa.version',{version:APP_VERSION});
+  const displayVersion=()=>{$('app-version').textContent=pwaText('pwa.version',{version:APP_VERSION});};
+  displayVersion();
   // The DOM simulations for the engine do not implement browser lifecycle APIs.
-  if(typeof window==='undefined')return;
+  if(typeof window==='undefined')return displayVersion;
   const banner=$('pwa-update'),apply=$('pwa-update-apply'),later=$('pwa-update-later'),message=$('pwa-update-message'),connection=$('pwa-connection');
   const sw=navigator.serviceWorker;
   let registration=null,registering=null,checking=null,worker=null,alreadyActivated=false,dismissed=false,activating=false,reloading=false,activationTimer=null,lastCheck=0;
   let previousController=sw?.controller??null;
+  let messageKey='pwa.updateReady';
+  function setMessage(key){messageKey=key;message.textContent=pwaText(key);}
   const displayConnection=()=>{
     const offline=navigator.onLine===false,cached=usingCachedData();
     connection.hidden=!(offline||cached);
-    $('pwa-connection-label').textContent=t(offline?'pwa.offline':'pwa.cachedData');
+    $('pwa-connection-label').textContent=pwaText(offline?'pwa.offline':'pwa.cachedData');
   };
   function displayUpdate(){
     const available=!!worker||alreadyActivated;
@@ -24,7 +65,7 @@ export function initPWA({save=()=>true}={}){
     apply.disabled=activating;later.disabled=activating;
   }
   function offer(waiting){
-    if(waiting&&waiting!==worker){worker=waiting;dismissed=false;message.textContent=t('pwa.updateReady');}
+    if(waiting&&waiting!==worker){worker=waiting;dismissed=false;setMessage('pwa.updateReady');}
     displayUpdate();
   }
   function watch(reg){
@@ -66,14 +107,14 @@ export function initPWA({save=()=>true}={}){
     return checking;
   }
   function reload(){if(!reloading){reloading=true;clearTimeout(activationTimer);window.location.reload();}}
-  function activationFailed(){activating=false;clearTimeout(activationTimer);message.textContent=t('pwa.updateFailed');displayUpdate();}
+  function activationFailed(){activating=false;clearTimeout(activationTimer);setMessage('pwa.updateFailed');displayUpdate();}
   apply.addEventListener('click',()=>{
     if(activating||reloading)return;
-    if(!save()){message.textContent=t('pwa.saveFailed');return;}
+    if(!save()){setMessage('pwa.saveFailed');return;}
     if(alreadyActivated){reload();return;}
     const waiting=registration?.waiting||worker;
     if(!waiting||waiting.state==='redundant'){activationFailed();return;}
-    activating=true;message.textContent=t('pwa.updating');displayUpdate();
+    activating=true;setMessage('pwa.updating');displayUpdate();
     try{
       // Set the timeout before posting; only a one-shot guard, never a periodic check.
       activationTimer=setTimeout(activationFailed,15000);
@@ -87,12 +128,20 @@ export function initPWA({save=()=>true}={}){
     if(activating){reload();return;}
     // First installation is not an update. A different tab may activate an update;
     // ask before reloading this tab so its current exercise is not interrupted.
-    if(old){alreadyActivated=true;worker=null;dismissed=false;message.textContent=t('pwa.updateReady');displayUpdate();}
+    if(old){alreadyActivated=true;worker=null;dismissed=false;setMessage('pwa.updateReady');displayUpdate();}
   });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){displayConnection();check();}});
   window.addEventListener('focus',()=>{displayConnection();check();});
   window.addEventListener('offline',displayConnection);
   window.addEventListener('online',()=>{displayConnection();lastCheck=0;check();});
-  displayConnection();
+  function refresh(){
+    displayVersion();displayConnection();
+    $('pwa-update-help').textContent=pwaText('pwa.updateHelp');
+    apply.textContent=pwaText('pwa.apply');later.textContent=pwaText('pwa.later');
+    setMessage(messageKey);displayUpdate();
+  }
+  refresh();
   if(sw)check({startup:true});
+  return refresh;
 }
+

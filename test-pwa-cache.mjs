@@ -25,9 +25,8 @@ const cache=await caches.open(cacheName);assert.deepEqual(await (await cache.mat
 assert.ok(await cache.match(url('version.js')));assert.ok(await cache.match(url('app-config.js')));assert.equal(await cache.match(url('legacy-compat.js')),undefined);assert.equal(await cache.match(url('progress-migration.js')),undefined);assert.ok(await cache.match(url('locales/en.json')));assert.ok(await cache.match(url('pwa.js')));
 await lifecycle('message',{type:'other'});assert.equal(skipCount,0);
 await lifecycle('message',null);assert.equal(skipCount,0);
-for(const [i,type] of ['MEMOA_SKIP_WAITING','KONGBU_SKIP_WAITING','SKIP_WAITING'].entries()){
-  await lifecycle('message',{type});assert.equal(skipCount,i+1);
-}
+await lifecycle('message',{type:'OTHER_SKIP_WAITING'});assert.equal(skipCount,0);
+await lifecycle('message',{type:'SKIP_WAITING'});assert.equal(skipCount,1);
 await lifecycle('activate');assert.equal(claimCount,1);assert.deepEqual((await caches.keys()).sort(),['another-project','kongbu:https://example.test/other/:v26',cacheName].sort());
 // Online: content refresh is independent of the pinned application version.
 source.classes.push(cls(3,'Three'));source.vocabulary.push({id:3,classId:3,conjugable:false,l1:['E'],l2:['F']});
@@ -48,5 +47,5 @@ assert.equal(request('admin-local/server.py'),undefined);assert.equal(request('a
 offline=false;response=await request(SNAPSHOT_PATH);assert.equal(response.headers.get('X-Kongbu-Cache'),'fresh');assert.deepEqual(await response.json(),source);
 assert.deepEqual(validateSnapshot(source),source);
 // Failed installation must not claim clients or activate itself.
-blockAsset=url('style.css');await assert.rejects(lifecycle('install'));assert.equal(skipCount,3);assert.equal(claimCount,1);
+blockAsset=url('style.css');await assert.rejects(lifecycle('install'));assert.equal(skipCount,1);assert.equal(claimCount,1);
 console.log('PWA cache: complete installation, explicit activation, scoped cleanup, online refresh, coalescing, invalid data/network/write fallback, offline multi-class navigation and recovery: OK');
