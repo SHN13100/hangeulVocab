@@ -1,3 +1,4 @@
+import {openRevision} from './revision.js';
 import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,trainingTenses,conjugationAnswers,validateConjugationStats,conjugationErrorRows,ConjugationErrorScheduler} from './conjugation-training.js';
 import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, validateExample, getConjugationData} from './conjugation.js';
 import {normalize,other,variants,score,record,Scheduler,migrateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
@@ -14,7 +15,9 @@ const getAnswers=({word,lang,variant})=>mode==='conj-errors'?scheduler.answers({
 const getSession=()=>isConj()?conjugationSessions[sessionKey(mode,selectedTense)]:sessions[mode];
 const makeScheduler=()=>mode==='conj-errors'?new ConjugationErrorScheduler(conjugationData):mode==='errors'?new ErrorScheduler(words):new Scheduler(quizWords,isConj()?directionFor(mode):mode);
 const SAVED_MODES=['fr','ko','mixed'];
-const TABS=['dictionary','conjugation','training','stats'];
+const RESOURCE_TABS=['dictionary','conjugation','revision'];
+const TABS=[...RESOURCE_TABS,'training','stats'];
+let resourceTab='dictionary';
 const PAGE_SIZE = 10;
 let dictionaryPage = 1;
 let dictionaryResults = [];
@@ -33,7 +36,7 @@ function snapshotSession(){
 }
 function payload(){
   snapshotSession();
-  return {version:2,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
+  return {version:2,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
 }
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(payload()));}catch{notice('Sauvegarde locale indisponible. Exporte ta progression avant de fermer cette page.');}}
 function loadProgress(data){
@@ -59,11 +62,30 @@ function loadProgress(data){
     }catch{notice('Une session de révision invalide a été ignorée. Les points d’erreur sont conservés.');}
   }
   activeTab=TABS.includes(data.activeTab)?data.activeTab:'dictionary';
+  resourceTab=RESOURCE_TABS.includes(activeTab)?activeTab:RESOURCE_TABS.includes(data.resourceTab)?data.resourceTab:'dictionary';
   resumeQuiz=!isErrorMode() && data.quizOpen===true && !!getSession();
 }
 function restore(){try{const raw=localStorage.getItem(STORAGE);if(raw)loadProgress(JSON.parse(raw));}catch{notice('La sauvegarde locale n’a pas pu être lue.');}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
-function show(tab,wordId=null){activeTab=tab;for(const id of TABS)$(id).hidden=id!==tab;document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(tab==='stats')renderStats();if(tab==='conjugation')openConjugation(wordId);if(tab==='dictionary')refreshConjugations();persist();}
+function show(tab,wordId=null){
+  if(tab==='resources')tab=resourceTab;
+  if(!TABS.includes(tab))return;
+  activeTab=tab;
+  const inResources=RESOURCE_TABS.includes(tab);
+  if(inResources)resourceTab=tab;
+  $('resource-navigation').hidden=!inResources;
+  for(const id of TABS)$(id).hidden=id!==tab;
+  document.querySelectorAll('nav button').forEach(b=>{
+    if(b.dataset.tab===tab)b.setAttribute('aria-current','page');
+    else if(b.dataset.tab==='resources'&&inResources)b.setAttribute('aria-current','true');
+    else b.removeAttribute('aria-current');
+  });
+  if(tab==='stats')renderStats();
+  if(tab==='conjugation')openConjugation(wordId);
+  if(tab==='dictionary')refreshConjugations();
+  if(tab==='revision')openRevision();
+  persist();
+}
 function search(resetPage=true){
   dictionaryResults = searchDictionary(words, $('search').value);
   if(resetPage) dictionaryPage = 1;

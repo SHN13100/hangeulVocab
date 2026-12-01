@@ -146,3 +146,49 @@ fieldset > .training-group-label:first-of-type { margin-top: 0; }
   .stats-summary-count { font-size:11px; }
   .stats-content .pagination span { font-size:12px; }
 }
+
+/* Navigation principale et sous-navigation Ressources. */
+.navigation-group { display:grid; gap:9px; min-width:0; }
+.navigation-group nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.navigation-group nav button { font-size:14px; padding:10px 8px; min-height:44px; white-space:nowrap; }
+.resource-navigation { background:var(--surface); padding:4px; border:1px solid var(--line); border-radius:12px; }
+.resource-navigation button[aria-current] { background:var(--green); color:white; }
+@media(max-width:600px){
+  .navigation-group { width:100%; }
+  .navigation-group nav button { font-size:13px; padding:10px 2px; }
+}
+/* Fiches de révision */
+.revision-categories { display:flex; flex-wrap:wrap; gap:7px; margin:14px 0; }
+.revision-category { padding:8px 13px; background:var(--accent); color:var(--green); border-radius:20px; font-size:13px; }
+.revision-category[aria-pressed=true] { background:var(--green); color:white; }
+.revision-results { display:grid; gap:10px; }
+.revision-entry { border:1px solid var(--line); border-radius:12px; overflow:hidden; min-width:0; }
+.revision-entry > summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:14px; cursor:pointer; list-style:none; }
+.revision-entry > summary::-webkit-details-marker { display:none; }
+.revision-entry > summary::before { content:''; width:8px; height:8px; flex:0 0 8px; border-right:2px solid var(--green); border-bottom:2px solid var(--green); transform:rotate(-45deg); margin-right:4px; }
+.revision-entry[open] > summary::before { transform:rotate(45deg); }
+.revision-entry > summary:focus-visible { outline:3px solid #78a895; outline-offset:-4px; border-radius:12px; }
+.revision-heading { flex:1; min-width:0; display:grid; gap:4px; overflow-wrap:anywhere; }
+.revision-title { color:var(--ink); font-size:17px; font-weight:700; }
+.revision-description { color:var(--muted); font-size:14px; }
+.revision-category-label { color:var(--green); background:var(--accent); font-size:11px; border-radius:12px; padding:5px 8px; }
+.revision-content { border-top:1px solid var(--line); padding:16px; line-height:1.65; overflow-wrap:anywhere; min-width:0; overflow-x:auto; }
+.revision-entry:not([open]) > .revision-content { display:none; }
+.revision-content > :first-child { margin-top:0; }
+.revision-content > :last-child { margin-bottom:0; }
+.revision-content h2,.revision-content h3,.revision-content h4 { color:var(--green); margin:1.2em 0 .45em; }
+.revision-content p { margin:.6em 0; }
+.revision-content ul,.revision-content ol { padding-left:1.4em; }
+.revision-content .rule,.revision-content .tip,.revision-content .formula,.revision-content .example,.revision-content .warning { padding:12px 14px; border-radius:8px; margin:12px 0; }
+.revision-content .rule,.revision-content .tip,.revision-content .formula { background:var(--accent); border-left:3px solid var(--green); }
+.revision-content .example { background:var(--bg); border-left:3px solid #a1b7a8; }
+.revision-content .warning { background:#fff0dd; color:#754512; border-left:3px solid #c38332; }
+.revision-content .highlight { color:#a94720; font-weight:750; }
+.revision-content .formula { font-weight:650; }
+.revision-content table { border-collapse:collapse; width:100%; font-size:14px; }
+.revision-content th,.revision-content td { border:1px solid var(--line); padding:8px; text-align:left; }
+.revision-content th { background:var(--accent); color:var(--green); }
+.revision-content pre { white-space:pre-wrap; }
+.revision-content blockquote { margin:12px 0; padding-left:12px; border-left:3px solid var(--line); }
+.revision-panel .pagination span { text-align:center; font-variant-numeric:tabular-nums; }
+@media(max-width:600px){.revision-entry > summary{padding:12px;}.revision-content{padding:12px;}.revision-category-label{margin-left:22px;}.revision-panel .pagination span{font-size:12px;}}
