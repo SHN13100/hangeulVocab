@@ -1,17 +1,101 @@
 import assert from 'node:assert/strict';
-import {normalize,record,score,Scheduler,keyFor} from './engine.js';
-let s={};s=record(s,1,'fr',false);s=record(s,1,'fr',false);s=record(s,1,'ko',true);assert.equal(score(s,1,'fr').errors,2);s=record(s,1,'fr',true);s=record(s,1,'fr',true);assert.equal(score(s,1,'fr').errors,1);s=record(s,1,'fr',true);s=record(s,1,'fr',false);assert.equal(score(s,1,'fr').streak,0);for(let i=0;i<20;i++)s=record(s,1,'fr',true);assert.equal(score(s,1,'fr').errors,0);assert.equal(normalize(' ÉCOLE ','fr'),'ecole');assert.equal(normalize('학교','ko'),'학교');
-const words=Array.from({length:10},(_,i)=>({id:i+1}));for(const mode of ['fr','ko','mixed']){const scheduler=new Scheduler(words,mode);const first=Array.from({length:10},()=>scheduler.next({}));assert.equal(new Set(first.map(x=>x.word.id)).size,10);if(mode==='mixed')assert.equal(first.filter(x=>x.lang==='fr').length,5);const second=Array.from({length:10},()=>scheduler.next({}));assert.equal(new Set(second.map(x=>x.word.id)).size,10);assert.notEqual(first.at(-1).word.id,second[0].word.id);}
-const scheduler=new Scheduler(words,'fr');const hard={[keyFor(1,'fr')]:{errors:9,streak:0}};const seen=Array.from({length:40},()=>scheduler.next(hard).word.id);assert.equal(new Set(seen.slice(0,14)).size,10);assert.ok(seen.filter(x=>x===1).length>4);assert.ok(seen.every((x,i)=>i===0||x!==seen[i-1]));console.log('Tests moteur : OK');
-
-// La reprise conserve la file, le dernier mot et le rythme des révisions.
+import {normalize,record,score,Scheduler,keyFor,migrateStats,acceptable,REVIEW_INTERVAL,VARIANT_INTERVAL,ErrorScheduler,errorCandidates} from './engine.js';
+const entry={id:4,fr:['rendez-vous','promesse','engagement'],ko:['약속','약속하다']};
+const words=[entry,...Array.from({length:38},(_,i)=>({id:i+10,fr:[`fr${i}`],ko:[`ko${i}`]}))];
+let stats={};
+stats=record(stats,4,'fr','promesse',false);stats=record(stats,4,'fr','promesse',false);
+assert.equal(score(stats,4,'fr','promesse').errors,2);
+assert.equal(score(stats,4,'fr','rendez-vous').errors,0);
+assert.equal(score(stats,4,'ko','약속').errors,0);
+stats=record(stats,4,'fr','rendez-vous',true);stats=record(stats,4,'fr','promesse',true);assert.equal(score(stats,4,'fr','promesse').errors,2);
+stats=record(stats,4,'fr','promesse',true);assert.equal(score(stats,4,'fr','promesse').errors,1);
+assert.equal(score(stats,4,'fr','promesse').streak,0);
+for(let i=0;i<20;i++)stats=record(stats,4,'fr','promesse',true);
+assert.equal(score(stats,4,'fr','promesse').errors,0);
+assert.equal(normalize(' ÉCOLE ','fr'),'ecole');assert.equal(normalize('학교','ko'),'학교');
+assert.deepEqual(migrateStats({'4:fr':{errors:7,streak:1},'4:ko':{errors:2,streak:0}},words),{[keyFor(4,'fr','rendez-vous')]:{errors:7,streak:1},[keyFor(4,'ko','약속')]:{errors:2,streak:0}});
+assert.deepEqual(acceptable([...words,{id:99,fr:['promesse'],ko:['다짐']}],entry,'fr','promesse'),['약속','약속하다','다짐']);
+assert.deepEqual(acceptable([...words,{id:99,fr:['promesse'],ko:['다짐']}],entry,'fr','rendez-vous'),['약속','약속하다']);
+assert.equal(REVIEW_INTERVAL,6);assert.equal(VARIANT_INTERVAL,6);
+const hard={[keyFor(4,'fr','promesse')]:{errors:9,streak:0}};
 for(const mode of ['fr','ko','mixed']){
-  const original=new Scheduler(words,mode);
-  for(let i=0;i<5;i++)original.next(hard);
-  const snapshot=JSON.parse(JSON.stringify(original.snapshot()));
-  const restored=new Scheduler(words,mode);restored.restore(snapshot);
-  assert.deepEqual(restored.snapshot(),snapshot);
-  original.rng=restored.rng=()=>0.42;
-  for(let i=0;i<30;i++)assert.deepEqual(restored.next(hard),original.next(hard));
+  const scheduler=new Scheduler(words,mode,()=>0.42);
+  let rotation=new Map();let normalCount=0;let reviewed=0;
+  for(let i=1;i<=1000;i++){
+    const q=scheduler.next(hard),key=`${q.word.id}:${q.lang}`;
+    if(q.kind==='base')rotation.set(key,{position:i,seen:new Set([q.variant])});
+    if(q.kind==='variant'){
+      const r=rotation.get(key);assert.ok(r);assert.equal(i-r.position,7);assert.ok(!r.seen.has(q.variant));r.seen.add(q.variant);r.position=i;
+    }
+    if(q.kind==='review'){assert.equal(q.variant,'promesse');assert.equal(q.lang,'fr');assert.ok(normalCount>=6);normalCount=0;reviewed++;}else normalCount++;
+    assert.ok(q.word[q.lang].includes(q.variant));
+    if(i===20){const snap=JSON.parse(JSON.stringify(scheduler.snapshot()));const restored=new Scheduler(words,mode,()=>0.42);restored.restore(snap);assert.deepEqual(restored.snapshot(),snap);for(let j=0;j<100;j++){assert.deepEqual(restored.next(hard),scheduler.next(hard));}break;}
+  }
+  if(mode==='fr')assert.ok(reviewed>0);
 }
-console.log('Tests reprise : OK');
+// Vérifier l'espacement des variantes même avec un seul mot.
+for(const mode of ['fr','ko','mixed']){
+ const scheduler=new Scheduler([entry],mode,()=>0.42);
+ const seen=new Map();
+ for(let i=1;i<=100;i++){
+   const q=scheduler.next({}),k=`${q.word.id}:${q.lang}`;
+   if(q.kind==='base')seen.set(k,{i,variants:[q.variant]});
+   if(q.kind==='variant'){const r=seen.get(k);assert.equal(i-r.i,7);assert.ok(!r.variants.includes(q.variant));r.i=i;r.variants.push(q.variant);}
+ }
+}
+const old=new Scheduler(words,'fr',()=>0.42);old.restore({queue:[{id:10,lang:'fr'},{id:11,lang:'fr'}],baseCount:6,last:4});old.adoptLegacyCurrent(entry,'fr','rendez-vous');assert.equal(old.pending[0].due,7);assert.ok(!old.pending[0].remaining.includes('rendez-vous'));
+// Test plus long, nombreuses variantes, restauration et délai exact.
+const large=Array.from({length:39},(_,i)=>({id:i+1,fr:[`a${i}`,`b${i}`,`c${i}`],ko:[`k${i}`,`l${i}`]}));
+for(const mode of ['fr','ko','mixed']){
+ const scheduler=new Scheduler(large,mode);
+ const states=new Map();
+ for(let i=1;i<=3000;i++){
+  const q=scheduler.next({});const k=`${q.word.id}:${q.lang}`;
+  if(q.kind==='base')states.set(k,{i,seen:new Set([q.variant])});
+  if(q.kind==='variant'){const r=states.get(k);assert.equal(i-r.i,7);assert.ok(!r.seen.has(q.variant));r.i=i;r.seen.add(q.variant);}
+ }
+}
+console.log('OK : compteurs par variante, migration, réponses, rotation à six questions, révisions et reprise.');
+
+// Révision ciblée : mêmes compteurs, deux directions, aucune variante saine.
+let targeted={};
+targeted=record(targeted,4,'fr','promesse',false);
+targeted=record(targeted,4,'ko','약속',false);
+targeted=record(targeted,4,'ko','약속',false);
+targeted=record(targeted,10,'fr','fr0',false);
+const classic=new Scheduler(words,'mixed',()=>0.42);classic.next(targeted);
+const before=classic.snapshot();
+const review=new ErrorScheduler(words,()=>0.42);
+const firstPass=Array.from({length:3},()=>review.next(targeted));
+assert.equal(new Set(firstPass.map(q=>keyFor(q.word.id,q.lang,q.variant))).size,3);
+assert.ok(firstPass.every(q=>score(targeted,q.word.id,q.lang,q.variant).errors>0));
+assert.ok(firstPass.some(q=>q.lang==='ko'));assert.ok(firstPass.some(q=>q.lang==='fr'));
+assert.equal(errorCandidates(words,targeted).length,3);
+// Le compteur et la série sont ceux déjà utilisés en mode classique.
+targeted=record(targeted,4,'fr','promesse',true);
+assert.equal(score(targeted,4,'fr','promesse').streak,1);
+const clearing=new ErrorScheduler(words,()=>0.42);
+const next=clearing.next(targeted);
+targeted=record(targeted,4,'fr','promesse',true);
+assert.equal(score(targeted,4,'fr','promesse').errors,0);
+assert.equal(score(targeted,4,'fr','rendez-vous').errors,0);
+assert.equal(errorCandidates(words,targeted).length,2);
+for(let i=0;i<30;i++){
+  const q=clearing.next(targeted);if(!q)break;
+  assert.ok(score(targeted,q.word.id,q.lang,q.variant).errors>0);
+  assert.notEqual(q.variant,'promesse');
+  targeted=record(targeted,q.word.id,q.lang,q.variant,true);
+}
+assert.equal(errorCandidates(words,targeted).length,0);
+assert.equal(clearing.next(targeted),null);
+assert.deepEqual(classic.snapshot(),before);
+assert.equal(new ErrorScheduler(words).next({}),null);
+// Une erreur remet la série à zéro et augmente le compteur partagé.
+let one=record({},4,'fr','promesse',false);
+one=record(one,4,'fr','promesse',true);
+const only=new ErrorScheduler(words);
+assert.equal(only.next(one).variant,'promesse');
+one=record(one,4,'fr','promesse',false);
+assert.deepEqual(score(one,4,'fr','promesse'),{errors:2,streak:0});
+assert.equal(only.next(one).variant,'promesse');
+console.log('OK : mode erreurs, variantes exactes, deux sens, compteurs partagés, retrait dynamique, fin et file classique intacte.');
