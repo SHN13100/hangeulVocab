@@ -16,12 +16,8 @@ def main():
         root=Path(tmp);data=root/'data';data.mkdir()
         def cfg(id,name):
             return {'id':id,'name':name,'l1':{'name':'toto','ignoreCase':True,'ignoreAccents':False},'l2':{'name':'tata','ignoreCase':True,'ignoreAccents':False},'features':{'vocabulary':True,'conjugation':True,'revision':True}}
-        original={'classes.json':[cfg(1,'Coréen'),cfg(2,'Test')], 'vocabulary.json':[{'id':7,'classId':1,'l1':['apprendre'],'l2':['배우다'],'type':'verb'}], 'conjugations.json':{'temps':[{'id':8,'classId':1,'nom':'Présent'}],'conjugaisons':[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]},'revision.json':{'categories':[{'id':3,'classId':1,'nom':'Grammaire'}],'fiches':[{'id':4,'classId':1,'titre':'Test','content':'<p>Test</p>'}]}}
+        original={'classes.json':[cfg(1,'Coréen'),cfg(2,'Test')], 'vocabulary.json':[{'id':7,'classId':1,'l1':['apprendre'],'l2':['배우다'],'conjugable':True}], 'conjugations.json':{'temps':[{'id':8,'classId':1,'nom':'Présent'}],'conjugaisons':[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]},'revision.json':{'categories':[{'id':3,'classId':1,'nom':'Grammaire'}],'fiches':[{'id':4,'classId':1,'titre':'Test','content':'<p>Test</p>'}]}}
         for name,val in original.items():(data/name).write_text(json.dumps(val,ensure_ascii=False),encoding='utf-8')
-        originals={name:(data/name).read_bytes() for name in original}
-        subprocess.run([sys.executable,str(Path(__file__).parent/'migrate-conjugable.py'),'--root',str(root)],check=True)
-        assert all((data/name).read_bytes()==raw for name,raw in originals.items())
-        (data/'vocabulary.json').write_bytes((root/'data-migration-conjugable/vocabulary.json').read_bytes())
         assert json.loads((data/'vocabulary.json').read_text())[0]['conjugable'] is True
         http=server.HTTPServer(('127.0.0.1',0),server.Handler);http.root=root;http.backup_dir=root/'backups';thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start();base=f'http://127.0.0.1:{http.server_port}'
         def request(kind,cid=None,body=None,expect=200):
@@ -34,15 +30,14 @@ def main():
             return request(kind,cid,{'version':version or request(kind,cid)['version'],'entity':entity,'item':item},expect)
         try:
             assert len(request('classes')['data'])==2
-            for asset in ('/i18n.js','/app-config.js','/legacy-compat.js','/locales/fr.json','/locales/en.json'):
+            for asset in ('/i18n.js','/app-config.js','/locales/fr.json','/locales/en.json'):
                 with urllib.request.urlopen(base+asset) as response:
                     assert response.status==200
                     if asset.endswith('.json'):
                         assert 'admin.title' in json.load(response)
                     elif asset=='/i18n.js':assert b'export function t(' in response.read()
                     elif asset=='/app-config.js':assert b'APP_NAME' in response.read()
-                    else:assert b'legacyProgressKeys' in response.read()
-            for forbidden in ('/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js'):
+            for forbidden in ('/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js','/legacy-compat.js','/progress-migration.js'):
                 try:urllib.request.urlopen(base+forbidden)
                 except urllib.error.HTTPError as error:assert error.code==404
                 else:raise AssertionError(forbidden)
@@ -106,5 +101,5 @@ def main():
             assert change('create',cfg)['id']!=1
 
         finally:http.shutdown();http.server_close();thread.join()
-        print('Migration sans écrasement, HTTP, classe vide, création, identifiants globaux, sauvegardes, refus des relations croisées et des versions périmées : OK')
+        print('HTTP, classe vide, création, identifiants globaux, sauvegardes, refus des relations croisées et des versions périmées : OK')
 if __name__=='__main__':main()

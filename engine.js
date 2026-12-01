@@ -14,16 +14,14 @@ export function record(stats,id,lang,variant,correct){
   else if(++streak===2){errors=Math.max(0,errors-1);streak=0;}
   return {...stats,[keyFor(id,lang,variant)]:{errors,streak}};
 }
-export function migrateStats(data,words){
+export function validateStats(data,words){
   if(!data || typeof data!=='object' || Array.isArray(data))throw Error(t('error.progress'));
   const out={};
   for(const w of words)for(const lang of ['l1','l2']){
-    const list=variants(w,lang);
-    for(const [i,variant] of list.entries()){
-      const k=keyFor(w.id,lang,variant), legacy=`${w.id}:${lang}`;
-      const source=Object.hasOwn(data,k)?k:i===0&&Object.hasOwn(data,legacy)?legacy:null;
-      if(source===null)continue;
-      const v=data[source];
+    for(const variant of variants(w,lang)){
+      const k=keyFor(w.id,lang,variant);
+      if(!Object.hasOwn(data,k))continue;
+      const v=data[k];
       if(!v || !Number.isSafeInteger(v.errors)||v.errors<0||![0,1].includes(v.streak))throw Error(t('error.counter'));
       out[k]={errors:v.errors,streak:v.streak};
     }
@@ -41,29 +39,23 @@ export class Scheduler {
   snapshot(){return {version:2,queue:this.queue.map(({word,lang})=>({id:word.id,lang})),pending:this.pending.map(({word,lang,remaining,due})=>({id:word.id,lang,remaining:[...remaining],due})),baseCount:this.baseCount,last:this.last,position:this.position};}
   restore(state){
     if(!state || !Array.isArray(state.queue) || !Number.isInteger(state.baseCount) || state.baseCount<0 || state.baseCount>REVIEW_INTERVAL)throw Error(t('error.queue'));
+    if(state.version!==2)throw Error(t('error.rotationVersion'));
     const byId=new Map(this.words.map(w=>[w.id,w]));
     const validLang=lang=>this.mode==='mixed'?['l1','l2'].includes(lang):lang===this.mode;
     if(state.queue.some(q=>!q || !validLang(q.lang)))throw Error(t('error.direction'));
     this.queue=state.queue.filter(q=>byId.has(q.id)).map(q=>({word:byId.get(q.id),lang:q.lang}));
     this.baseCount=state.baseCount;this.last=byId.has(state.last)?state.last:null;
     this.position=0;this.pending=[];
-    if(state.version===2){
-      if(!Number.isSafeInteger(state.position)||state.position<0||!Array.isArray(state.pending))throw Error(t('error.rotation'));
-      this.position=state.position;
-      const seen=new Set();
-      for(const p of state.pending){
-        if(!p||!validLang(p.lang)||!Array.isArray(p.remaining)||!p.remaining.every(v=>typeof v==='string')||!Number.isSafeInteger(p.due)||p.due<0)throw Error(t('error.variant'));
-        const word=byId.get(p.id);if(!word)continue;
-        const group=`${p.id}:${p.lang}`;if(seen.has(group))throw Error(t('error.duplicateRotation'));seen.add(group);
-        const remaining=[...new Set(p.remaining)].filter(v=>variants(word,p.lang).includes(v));
-        if(remaining.length)this.pending.push({word,lang:p.lang,remaining,due:p.due});
-      }
-    }else if(state.version!==undefined)throw Error(t('error.rotationVersion'));
-  }
-  // Reprise d'une ancienne sauvegarde : la question affichait toujours la première variante.
-  adoptLegacyCurrent(word,lang,variant){
-    const remaining=shuffle(variants(word,lang).filter(v=>v!==variant),this.rng);
-    if(remaining.length)this.pending.push({word,lang,remaining,due:this.position+VARIANT_INTERVAL+1});
+    if(!Number.isSafeInteger(state.position)||state.position<0||!Array.isArray(state.pending))throw Error(t('error.rotation'));
+    this.position=state.position;
+    const seen=new Set();
+    for(const p of state.pending){
+      if(!p||!validLang(p.lang)||!Array.isArray(p.remaining)||!p.remaining.every(v=>typeof v==='string')||!Number.isSafeInteger(p.due)||p.due<0)throw Error(t('error.variant'));
+      const word=byId.get(p.id);if(!word)continue;
+      const group=`${p.id}:${p.lang}`;if(seen.has(group))throw Error(t('error.duplicateRotation'));seen.add(group);
+      const remaining=[...new Set(p.remaining)].filter(v=>variants(word,p.lang).includes(v));
+      if(remaining.length)this.pending.push({word,lang:p.lang,remaining,due:p.due});
+    }
   }
   refill(){
     const shuffled=shuffle(this.words,this.rng), firstLang=this.rng()<.5?'l1':'l2';

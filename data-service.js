@@ -9,12 +9,12 @@ export const usingCachedData=()=>cachedData;
 export async function loadClasses(){
   cachedData=false;
   // A controlled page gets one snapshot from the worker. On the first visit,
-  // or when upgrading from a pre-snapshot worker, read and validate all four files.
+  // read and validate all four files directly.
   let data;
   if(globalThis.navigator?.serviceWorker?.controller){
     const response=await fetch(SNAPSHOT_PATH,{cache:'no-store'});
     if(response.ok){data=validateSnapshot(await response.json(),t);cachedData=response.headers.get(CACHE_HEADER)==='fallback';}
-    else if(response.status!==404)throw Error(t('pwa.dataUnavailable'));
+    else throw Error(t('pwa.dataUnavailable'));
   }
   snapshot=data??await fetchSnapshot(fetch,'./',t);
   return snapshot.classes;

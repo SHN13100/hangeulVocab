@@ -7,7 +7,7 @@ const fr=JSON.parse(read('./locales/fr.json')), en=JSON.parse(read('./locales/en
 assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
 const placeholders = s=>[...s.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
 for(const key of Object.keys(fr))assert.deepEqual(placeholders(fr[key]),placeholders(en[key]),key);
-for(const file of ['app.js','engine.js','languages.js','conjugation.js','conjugation-training.js','revision.js','data-service.js','data-snapshot.js','pwa.js','progress-migration.js','index.html']) {
+for(const file of ['app.js','engine.js','languages.js','conjugation.js','conjugation-training.js','revision.js','data-service.js','data-snapshot.js','pwa.js','index.html']) {
   const source=read(file);
   for(const match of source.matchAll(/(?:\bt\('([^']+)'|data-i18n(?:-aria-label|-placeholder|-title)?="([^"]+)")/g)) assert.ok(Object.hasOwn(fr,match[1]??match[2]),`${file}: ${match[1]??match[2]}`);
   for(const match of source.matchAll(/\bplural\('([^']+)'/g))for(const suffix of ['one','other'])assert.ok(Object.hasOwn(fr,`${match[1]}.${suffix}`));
@@ -29,7 +29,7 @@ applyTranslations(doc);assert.equal(doc.documentElement.lang,'fr');assert.equal(
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 globalThis.location={pathname:'/project/index.html'};Object.defineProperty(globalThis,'navigator',{configurable:true,value:{languages:['en-GB']}});
 globalThis.fetch=async url=>({ok:true,json:async()=>url.endsWith('fr.json')?fr:en});
-await initI18n();assert.equal(uiLanguage(),'en');storage.set('hangeul-ui-language:/project/','fr');await initI18n();assert.equal(uiLanguage(),'fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');changeUILanguage('en');await initI18n();assert.equal(uiLanguage(),'en');assert.equal(storage.get('hangeul-ui-language:/project/'),'fr');changeUILanguage('fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');await initI18n();assert.equal(uiLanguage(),'fr');
+await initI18n();assert.equal(uiLanguage(),'en');changeUILanguage('en');await initI18n();assert.equal(uiLanguage(),'en');changeUILanguage('fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');await initI18n();assert.equal(uiLanguage(),'fr');
 changeUILanguage('en');globalThis.fetch=async url=>url.endsWith('fr.json')?{ok:true,json:async()=>fr}:{ok:false,status:404};
 await initI18n();assert.equal(uiLanguage(),'fr');assert.equal(t('nav.training'),'Entraînement');
 console.log('i18n: catalog parity, interpolation, pluralization, fallback, browser detection, persistence, static DOM and custom content: OK');

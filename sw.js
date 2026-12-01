@@ -1,16 +1,15 @@
 import {APP_ID,APP_NAME,UPDATE_MESSAGE,CACHE_HEADER} from './app-config.js';
-import {legacyCachePrefix,LEGACY_UPDATE_MESSAGE,LEGACY_SNAPSHOT_PATH,LEGACY_CACHE_HEADER} from './legacy-compat.js';
 import {APP_VERSION} from './version.js';
 import {DATA_NAMES,SNAPSHOT_PATH,fetchSnapshot,validateSnapshot} from './data-snapshot.js';
 const SCOPE=self.registration.scope;
 const PREFIX=`${APP_ID}:${SCOPE}:`;
 const CACHE=`${PREFIX}v${APP_VERSION}`;
 const url=path=>new URL(path,SCOPE).href;
-const HOME=url('./'),INDEX=url('./index.html'),SNAPSHOT=url(SNAPSHOT_PATH),LEGACY_SNAPSHOT=url(LEGACY_SNAPSHOT_PATH);
+const HOME=url('./'),INDEX=url('./index.html'),SNAPSHOT=url(SNAPSHOT_PATH);
 const ASSETS=[
   './index.html','./style.css','./app.js','./engine.js','./i18n.js','./locales/fr.json','./locales/en.json',
-  './revision.js','./class-context.js','./data-service.js','./data-snapshot.js','./languages.js','./progress-migration.js',
-  './conjugation.js','./conjugation-training.js','./pwa.js','./version.js','./app-config.js','./legacy-compat.js','./manifest.webmanifest',
+  './revision.js','./class-context.js','./data-service.js','./data-snapshot.js','./languages.js',
+  './conjugation.js','./conjugation-training.js','./pwa.js','./version.js','./app-config.js','./manifest.webmanifest',
   './icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'
 ].map(url);
 const KNOWN=new Set(ASSETS), DATA_PATHS=new Map(DATA_NAMES.map(name=>[url(`./data/${name}.json`),name]));
@@ -31,11 +30,11 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   // Only caches for this project/scope. Keep the new cache.
   const names=await caches.keys();
-  await Promise.all(names.filter(name=>(name.startsWith(PREFIX)||name.startsWith(legacyCachePrefix(SCOPE)))&&name!==CACHE).map(name=>caches.delete(name)));
+  await Promise.all(names.filter(name=>name.startsWith(PREFIX)&&name!==CACHE).map(name=>caches.delete(name)));
   await self.clients.claim();
 })()));
 self.addEventListener('message',event=>{
-  if([UPDATE_MESSAGE,LEGACY_UPDATE_MESSAGE].includes(event.data?.type))event.waitUntil(self.skipWaiting());
+  if(event.data?.type===UPDATE_MESSAGE)event.waitUntil(self.skipWaiting());
 });
 let refreshing=null;
 function snapshotResponse(){
@@ -56,15 +55,8 @@ self.addEventListener('fetch',event=>{
   const requested=new URL(request.url);requested.search='';
   const path=requested.href;
   const navigation=request.mode==='navigate'&&(path===HOME||path===INDEX);
-  if(path===SNAPSHOT||path===LEGACY_SNAPSHOT){
-    // Old tabs may still request the previous endpoint after another tab activates.
-    event.respondWith(snapshotResponse().then(response=>{
-      if(path!==LEGACY_SNAPSHOT)return response;
-      const headers=new Headers(response.headers);headers.set(LEGACY_CACHE_HEADER,headers.get(CACHE_HEADER)||'fallback');
-      return new Response(response.body,{status:response.status,headers});
-    }));return;
-  }
-  // Compatibility for pages still using the four individual URLs (including a first visit).
+  if(path===SNAPSHOT){event.respondWith(snapshotResponse());return;}
+  // Individual data URLs also serve the committed snapshot.
   // Do not update these one by one: they always come from the committed snapshot.
   if(DATA_PATHS.has(path)){
     event.respondWith((async()=>{const cache=await caches.open(CACHE),saved=await cache.match(SNAPSHOT);if(!saved)return unavailable();return json((await saved.json())[DATA_PATHS.get(path)]);})());return;

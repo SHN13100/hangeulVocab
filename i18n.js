@@ -1,5 +1,4 @@
 import {APP_NAME,APP_ID,storagePath} from './app-config.js';
-import {legacyPreferenceKey} from './legacy-compat.js';
 // Interface localization is independent of the active class and its answer policies.
 export const UI_LANGUAGES = Object.freeze(['fr', 'en']);
 const FALLBACK = 'fr';
@@ -32,7 +31,6 @@ export async function initI18n() {
   try {
     const key=preferenceKey(location.pathname);
     saved=localStorage.getItem(key);
-    if(saved==null){saved=localStorage.getItem(legacyPreferenceKey(location.pathname));if(UI_LANGUAGES.includes(saved))localStorage.setItem(key,saved);}
   } catch {}
   const requested = detectUILanguage(saved, globalThis.navigator?.languages ?? [globalThis.navigator?.language]);
   // Always load the reference catalog for per-key fallback.

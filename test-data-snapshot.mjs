@@ -15,6 +15,8 @@ const classes=await loadClasses();setClass(classes[0]);assert.equal(usingCachedD
 dataset.vocabulary[0].l1[0]='Changed';assert.equal((await loadVocabulary())[0].l1[0],'A');assert.equal((await loadClassConjugations()).temps.length,1);assert.equal((await loadClassRevision()).fiches.length,1);assert.deepEqual(requests,[SNAPSHOT_PATH]);
 fallback=false;await loadClasses();assert.equal(usingCachedData(),false);assert.equal((await loadVocabulary())[0].l1[0],'Changed');
 requests=[];status=503;await assert.rejects(loadClasses);assert.deepEqual(requests,[SNAPSHOT_PATH]);
-// Only the pre-snapshot worker's 404 permits the first-visit direct fetch path.
-requests=[];status=404;await loadClasses();assert.deepEqual(requests,[SNAPSHOT_PATH,...DATA_NAMES.map(n=>`./data/${n}.json`)]);
-console.log('Data service: complete immutable page snapshot, cache status, fresh reload, 503 safety and v24 transition: OK');
+// A controlled page must use its snapshot, including on failure.
+requests=[];status=404;await assert.rejects(loadClasses);assert.deepEqual(requests,[SNAPSHOT_PATH]);
+// An uncontrolled first visit retrieves all four files together.
+requests=[];navigator.serviceWorker.controller=null;await loadClasses();assert.deepEqual(requests,DATA_NAMES.map(n=>`./data/${n}.json`));
+console.log('Data service: complete immutable page snapshot, cache status, fresh reload, 503/404 safety and first visit: OK');

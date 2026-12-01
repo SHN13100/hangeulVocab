@@ -1,15 +1,13 @@
 import {APP_ID,storagePath} from './app-config.js';
-import {legacyProgressKeys} from './legacy-compat.js';
 import {initPWA} from './pwa.js';
 import {t, plural, rangeLabel, initI18n, applyTranslations, changeUILanguage, uiLanguage} from './i18n.js';
 import {currentClass,setClass,hasFeature,progressKey} from './class-context.js';
 import {loadClasses,loadVocabulary} from './data-service.js';
 import {languageCode,languageName,directionLabel} from './languages.js';
-import {migrateProgress} from './progress-migration.js';
 import {openRevision} from './revision.js';
 import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,trainingTenses,conjugationAnswers,validateConjugationStats,conjugationErrorRows,ConjugationErrorScheduler} from './conjugation-training.js';
 import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, getConjugationData} from './conjugation.js';
-import {normalize,other,variants,score,record,Scheduler,migrateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
+import {normalize,other,variants,score,record,Scheduler,validateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
 const $=id=>document.getElementById(id);
 const PROGRESS_BASE=`${APP_ID}-progress:v1:${storagePath(location.pathname)}`;
 let STORAGE;
@@ -39,7 +37,7 @@ const PAGE_SIZE = 10;
 let dictionaryPage = 1;
 let dictionaryResults = [];
 function notice(message){$('status').textContent=message;$('status').hidden=false;}
-function validStats(data){return migrateStats(data,words);}
+function validStats(data){return validateStats(data,words);}
 function snapshotSession(){
   if(isErrorMode()||!scheduler||!current)return;
   const saved={
@@ -56,9 +54,12 @@ function payload(){
   return {version:3,classId:currentClass().id,stats,mode,sessions,conjugationStats,conjugationSessions,selectedTense,activeTab,resourceTab,trainingGroup,quizOpen:!isErrorMode()&&!!(scheduler&&current)};
 }
 function persist(){if(persistenceBlocked)return false;try{localStorage.setItem(STORAGE,JSON.stringify(payload()));return true;}catch{notice(t('backup.unavailable'));return false;}}
+function validateProgress(data){
+  if(!data||typeof data!=='object'||Array.isArray(data)||data.version!==3)throw Error(t('error.backupVersion'));
+  if(data.classId!==currentClass().id)throw Error(t('backup.otherClass'));
+}
 function loadProgress(data){
-  data=migrateProgress(data);
-  if((data.classId??1)!==currentClass().id)throw Error(t('backup.otherClass'));
+  validateProgress(data);
   const parsed=validStats(data.stats);
   const parsedConjugations=validateConjugationStats(data.conjugationStats);
   stats=parsed;conjugationStats=parsedConjugations;
@@ -74,7 +75,7 @@ function loadProgress(data){
       if(!saved.current || !Number.isSafeInteger(saved.current.id) || !(m==='mixed'?['l1','l2'].includes(saved.current.lang):saved.current.lang===m))throw Error();
       if(![saved.correctCount,saved.wrongCount].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();
       if(typeof saved.answer!=='string')throw Error();
-      if(saved.current.variant!==undefined && typeof saved.current.variant!=='string')throw Error();
+      if(typeof saved.current.variant!=='string')throw Error();
       if(saved.result!==null && (!saved.result || typeof saved.result.correct!=='boolean' || !Number.isSafeInteger(saved.result.points) || saved.result.points<0))throw Error();
       sessions[m]=saved;
     }catch{notice(t('backup.invalidSession'));}
@@ -84,7 +85,7 @@ function loadProgress(data){
   trainingGroup=TRAINING_GROUPS.includes(data.trainingGroup)&&hasFeature(data.trainingGroup)?data.trainingGroup:groupForMode(mode);
   resumeQuiz=!isErrorMode() && data.quizOpen===true && enabledMode(data.mode) && !!getSession();
 }
-function restore(){try{let raw=localStorage.getItem(STORAGE);if(raw==null){for(const key of legacyProgressKeys(location.pathname,currentClass().id)){raw=localStorage.getItem(key);if(raw!=null)break;}}if(raw!=null)loadProgress(JSON.parse(raw));}catch{persistenceBlocked=true;notice(t('backup.unreadable'));}}
+function restore(){try{const raw=localStorage.getItem(STORAGE);if(raw!=null)loadProgress(JSON.parse(raw));}catch{persistenceBlocked=true;notice(t('backup.unreadable'));}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function renderTrainingNavigation(){
   $('training-navigation').hidden=activeTab!=='training'||!(hasFeature('vocabulary')&&hasFeature('conjugation'));
@@ -244,10 +245,9 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
       correctCount=saved.correctCount;wrongCount=saved.wrongCount;
       const word=pool.find(w=>w.id===saved.current.id);
       const lang=saved.current.lang;
-      const variant=word?(saved.current.variant??variants(word,lang)[0]):null;
+      const variant=saved.current.variant;
       if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['l1','l2'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)){
         current={word,lang,variant};
-        if(saved.scheduler.version===undefined)scheduler.adoptLegacyCurrent(word,lang,variant);
         result=saved.result;answered=result!==null;
         renderQuestion(saved.answer,focus);persist();return true;
       }
@@ -375,8 +375,8 @@ function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{t
 async function importStats(e){
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{
-    const data=migrateProgress(JSON.parse(await file.text()));
-    if((data.classId??1)!==currentClass().id)throw Error(t('backup.otherClass'));
+    const data=JSON.parse(await file.text());
+    validateProgress(data);
     validStats(data.stats);validateConjugationStats(data.conjugationStats);
     if(!confirm(t('backup.confirmImport')))return;
     loadProgress(data);persistenceBlocked=false;resetQuiz();

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalize,record,score,Scheduler,keyFor,migrateStats,acceptable,REVIEW_INTERVAL,VARIANT_INTERVAL,ErrorScheduler,errorCandidates} from './engine.js';
+import {normalize,record,score,Scheduler,keyFor,validateStats,acceptable,REVIEW_INTERVAL,VARIANT_INTERVAL,ErrorScheduler,errorCandidates} from './engine.js';
 import {setClass} from './class-context.js';
 // Explicit test fixture: no production language defaults.
 setClass({id:1,name:'Test',l1:{name:'Français',code:'fr',ignoreCase:true,ignoreAccents:true},l2:{name:'Coréen',code:'ko',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:true,revision:true}});
@@ -16,7 +16,8 @@ assert.equal(score(stats,4,'l1','promesse').streak,0);
 for(let i=0;i<20;i++)stats=record(stats,4,'l1','promesse',true);
 assert.equal(score(stats,4,'l1','promesse').errors,0);
 assert.equal(normalize(' ÉCOLE ','l1'),'ecole');assert.equal(normalize('학교','l2'),'학교');
-assert.deepEqual(migrateStats({'4:l1':{errors:7,streak:1},'4:l2':{errors:2,streak:0}},words),{[keyFor(4,'l1','rendez-vous')]:{errors:7,streak:1},[keyFor(4,'l2','약속')]:{errors:2,streak:0}});
+assert.deepEqual(validateStats({'4:l1:rendez-vous':{errors:7,streak:1},'4:l2:약속':{errors:2,streak:0}},words),{[keyFor(4,'l1','rendez-vous')]:{errors:7,streak:1},[keyFor(4,'l2','약속')]:{errors:2,streak:0}});
+assert.deepEqual(validateStats({'4:l1':{errors:7,streak:1}},words),{});
 assert.deepEqual(acceptable([...words,{id:99,l1:['promesse'],l2:['다짐']}],entry,'l1','promesse'),['약속','약속하다','다짐']);
 assert.deepEqual(acceptable([...words,{id:99,l1:['promesse'],l2:['다짐']}],entry,'l1','rendez-vous'),['약속','약속하다']);
 assert.equal(REVIEW_INTERVAL,6);assert.equal(VARIANT_INTERVAL,6);
@@ -46,7 +47,7 @@ for(const mode of ['l1','l2','mixed']){
    if(q.kind==='variant'){const r=seen.get(k);assert.equal(i-r.i,7);assert.ok(!r.variants.includes(q.variant));r.i=i;r.variants.push(q.variant);}
  }
 }
-const old=new Scheduler(words,'l1',()=>0.42);old.restore({queue:[{id:10,lang:'l1'},{id:11,lang:'l1'}],baseCount:6,last:4});old.adoptLegacyCurrent(entry,'l1','rendez-vous');assert.equal(old.pending[0].due,7);assert.ok(!old.pending[0].remaining.includes('rendez-vous'));
+assert.throws(()=>new Scheduler(words,'l1').restore({queue:[],baseCount:0}));
 // Test plus long, nombreuses variantes, restauration et délai exact.
 const large=Array.from({length:39},(_,i)=>({id:i+1,l1:[`a${i}`,`b${i}`,`c${i}`],l2:[`k${i}`,`l${i}`]}));
 for(const mode of ['l1','l2','mixed']){
@@ -58,7 +59,7 @@ for(const mode of ['l1','l2','mixed']){
   if(q.kind==='variant'){const r=states.get(k);assert.equal(i-r.i,7);assert.ok(!r.seen.has(q.variant));r.i=i;r.seen.add(q.variant);}
  }
 }
-console.log('OK : compteurs par variante, migration, réponses, rotation à six questions, révisions et reprise.');
+console.log('OK : compteurs par variante, validation, réponses, rotation à six questions, révisions et reprise.');
 
 // Révision ciblée : mêmes compteurs, deux directions, aucune variante saine.
 let targeted={};
