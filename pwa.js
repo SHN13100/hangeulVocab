@@ -1,3 +1,4 @@
+import {APP_NAME,UPDATE_MESSAGE} from './app-config.js';
 import {t} from './i18n.js';
 import {APP_VERSION} from './version.js';
 import {usingCachedData} from './data-service.js';
@@ -60,7 +61,7 @@ export function initPWA({save=()=>true}={}){
         // register() itself checks the script on startup. Subsequent lifecycle events use update().
         if(wasRegistered)await reg.update();
         if(reg.waiting&&(sw.controller||reg.active))offer(reg.waiting);
-      }catch(error){console.warn('Hangeul PWA update check:',error);}
+      }catch(error){console.warn(`${APP_NAME} PWA update check:`,error);}
     })().finally(()=>{checking=null;});
     return checking;
   }
@@ -76,7 +77,7 @@ export function initPWA({save=()=>true}={}){
     try{
       // Set the timeout before posting; only a one-shot guard, never a periodic check.
       activationTimer=setTimeout(activationFailed,15000);
-      waiting.postMessage({type:'HANGEUL_SKIP_WAITING'});
+      waiting.postMessage({type:UPDATE_MESSAGE});
     }catch{activationFailed();}
   });
   later.addEventListener('click',()=>{dismissed=true;displayUpdate();});

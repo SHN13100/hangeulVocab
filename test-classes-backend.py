@@ -34,12 +34,14 @@ def main():
             return request(kind,cid,{'version':version or request(kind,cid)['version'],'entity':entity,'item':item},expect)
         try:
             assert len(request('classes')['data'])==2
-            for asset in ('/i18n.js','/locales/fr.json','/locales/en.json'):
+            for asset in ('/i18n.js','/app-config.js','/legacy-compat.js','/locales/fr.json','/locales/en.json'):
                 with urllib.request.urlopen(base+asset) as response:
                     assert response.status==200
                     if asset.endswith('.json'):
                         assert 'admin.title' in json.load(response)
-                    else:assert b'export function t(' in response.read()
+                    elif asset=='/i18n.js':assert b'export function t(' in response.read()
+                    elif asset=='/app-config.js':assert b'APP_NAME' in response.read()
+                    else:assert b'legacyProgressKeys' in response.read()
             for forbidden in ('/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js'):
                 try:urllib.request.urlopen(base+forbidden)
                 except urllib.error.HTTPError as error:assert error.code==404

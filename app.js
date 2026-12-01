@@ -1,3 +1,5 @@
+import {APP_ID,storagePath} from './app-config.js';
+import {legacyProgressKeys} from './legacy-compat.js';
 import {initPWA} from './pwa.js';
 import {t, plural, rangeLabel, initI18n, applyTranslations, changeUILanguage, uiLanguage} from './i18n.js';
 import {currentClass,setClass,hasFeature,progressKey} from './class-context.js';
@@ -9,8 +11,7 @@ import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,traini
 import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, getConjugationData} from './conjugation.js';
 import {normalize,other,variants,score,record,Scheduler,migrateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
 const $=id=>document.getElementById(id);
-const LEGACY_STORAGE='hangeul-revision:v1:'+location.pathname.replace(/(?:index\.html)?$/,'');
-const PRE_CLASS_STORAGE=LEGACY_STORAGE.replace(':v1:', ':v2:');
+const PROGRESS_BASE=`${APP_ID}-progress:v1:${storagePath(location.pathname)}`;
 let STORAGE;
 const enabledTab=tab=>tab==='dictionary'?hasFeature('vocabulary'):tab==='conjugation'?hasFeature('conjugation'):tab==='revision'?hasFeature('revision'):['training','stats'].includes(tab)?hasFeature('vocabulary')||hasFeature('conjugation'):false;
 const enabledMode=m=>hasFeature(isConjugationMode(m)?'conjugation':'vocabulary');
@@ -83,7 +84,7 @@ function loadProgress(data){
   trainingGroup=TRAINING_GROUPS.includes(data.trainingGroup)&&hasFeature(data.trainingGroup)?data.trainingGroup:groupForMode(mode);
   resumeQuiz=!isErrorMode() && data.quizOpen===true && enabledMode(data.mode) && !!getSession();
 }
-function restore(){try{const raw=localStorage.getItem(STORAGE)??(currentClass().id===1?(localStorage.getItem(PRE_CLASS_STORAGE)??localStorage.getItem(LEGACY_STORAGE)):null);if(raw)loadProgress(JSON.parse(raw));}catch{persistenceBlocked=true;notice(t('backup.unreadable'));}}
+function restore(){try{let raw=localStorage.getItem(STORAGE);if(raw==null){for(const key of legacyProgressKeys(location.pathname,currentClass().id)){raw=localStorage.getItem(key);if(raw!=null)break;}}if(raw!=null)loadProgress(JSON.parse(raw));}catch{persistenceBlocked=true;notice(t('backup.unreadable'));}}
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function renderTrainingNavigation(){
   $('training-navigation').hidden=activeTab!=='training'||!(hasFeature('vocabulary')&&hasFeature('conjugation'));
@@ -370,7 +371,7 @@ async function renderConjugationStats(){
     $(prefix+'-count').textContent=t('stats.conjUnavailable',{error:error.message});
   }
 }
-function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hangeul-classe-'+currentClass().id+'-progression-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportStats(){const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=APP_ID+'-class-'+currentClass().id+'-progress-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function importStats(e){
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{
@@ -439,6 +440,6 @@ async function init(){try{
   const selected=new URLSearchParams(location.search).get('class');
   const cls=classes.find(c=>String(c.id)===selected);
   if(!cls){renderClassPicker(classes);if(selected!==null)notice(t('classes.notFound'));return;}
-  setClass(cls);STORAGE=progressKey(PRE_CLASS_STORAGE,cls.id);
+  setClass(cls);STORAGE=progressKey(PROGRESS_BASE,cls.id);
   configureNavigation();renderLanguageLabels();words=await loadVocabulary();configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm(t('backup.confirmReset'))){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);$('navigation-group').hidden=false;configureClassSwitch(classes);appReady=true;}catch(err){notice(t('error.loadData',{error:err.message}));}finally{$('loading').hidden=true;$('ui-language').disabled=!uiReady;if(uiReady)initPWA({save:()=>!appReady||persist()});}}
 init();

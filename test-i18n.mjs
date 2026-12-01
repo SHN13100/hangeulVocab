@@ -19,7 +19,7 @@ configureLocale('en',en,fr);
 assert.equal(t('training.answerIn',{language:'Toto {language}'}),'Your answer — Toto {language}');
 assert.equal(plural('stats.points',1),'1 point');assert.equal(plural('stats.points',2),'2 points');
 assert.equal(rangeLabel(plural('common.results',12),10,12),'12 results · 11–12 shown');
-assert.equal(t('admin.word.conjugable'),'Conjugatable word');
+assert.equal(t('admin.word.conjugable'),'Conjugatable word');assert.equal(t('app.name'),'Memoa');assert.equal(t('app.title'),'Memoa · Review');
 assert.equal(normalizeText('AÑO',{ignoreCase:true,ignoreAccents:false}),'año');
 configureLocale('en',{'nav.training':'Practice'},fr);assert.equal(t('nav.dictionary'),'Dictionnaire');
 configureLocale('fr',fr);assert.equal(t('admin.word.conjugable'),'Mot conjugable');assert.equal(plural('stats.points',0),'0 points');
@@ -29,7 +29,7 @@ applyTranslations(doc);assert.equal(doc.documentElement.lang,'fr');assert.equal(
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 globalThis.location={pathname:'/project/index.html'};Object.defineProperty(globalThis,'navigator',{configurable:true,value:{languages:['en-GB']}});
 globalThis.fetch=async url=>({ok:true,json:async()=>url.endsWith('fr.json')?fr:en});
-await initI18n();assert.equal(uiLanguage(),'en');changeUILanguage('fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');await initI18n();assert.equal(uiLanguage(),'fr');
+await initI18n();assert.equal(uiLanguage(),'en');storage.set('hangeul-ui-language:/project/','fr');await initI18n();assert.equal(uiLanguage(),'fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');changeUILanguage('en');await initI18n();assert.equal(uiLanguage(),'en');assert.equal(storage.get('hangeul-ui-language:/project/'),'fr');changeUILanguage('fr');assert.equal(storage.get(preferenceKey('/project/')),'fr');await initI18n();assert.equal(uiLanguage(),'fr');
 changeUILanguage('en');globalThis.fetch=async url=>url.endsWith('fr.json')?{ok:true,json:async()=>fr}:{ok:false,status:404};
 await initI18n();assert.equal(uiLanguage(),'fr');assert.equal(t('nav.training'),'Entraînement');
 console.log('i18n: catalog parity, interpolation, pluralization, fallback, browser detection, persistence, static DOM and custom content: OK');

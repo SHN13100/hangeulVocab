@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Hangeul – Mon carnet d’apprentissage",
-  "short_name": "Hangeul",
+  "name": "Memoa – Mon carnet d’apprentissage",
+  "short_name": "Memoa",
   "description": "Carnet d’apprentissage, ressources et entraînements",
   "lang": "fr",
   "start_url": "./",

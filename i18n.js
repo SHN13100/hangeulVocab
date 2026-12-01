@@ -1,9 +1,11 @@
+import {APP_NAME,APP_ID,storagePath} from './app-config.js';
+import {legacyPreferenceKey} from './legacy-compat.js';
 // Interface localization is independent of the active class and its answer policies.
 export const UI_LANGUAGES = Object.freeze(['fr', 'en']);
 const FALLBACK = 'fr';
 let locale = FALLBACK, messages = {}, fallbackMessages = {};
 export const uiLanguage = () => locale;
-export const preferenceKey = pathname => 'hangeul-ui-language:' + pathname.replace(/(?:index\.html)?$/, '');
+export const preferenceKey = pathname => `${APP_ID}-ui-language:${storagePath(pathname)}`;
 export function detectUILanguage(saved, preferences = []) {
   if (UI_LANGUAGES.includes(saved)) return saved;
   for (const language of preferences) {
@@ -27,7 +29,11 @@ async function readCatalog(language) {
 }
 export async function initI18n() {
   let saved;
-  try { saved = localStorage.getItem(preferenceKey(location.pathname)); } catch {}
+  try {
+    const key=preferenceKey(location.pathname);
+    saved=localStorage.getItem(key);
+    if(saved==null){saved=localStorage.getItem(legacyPreferenceKey(location.pathname));if(UI_LANGUAGES.includes(saved))localStorage.setItem(key,saved);}
+  } catch {}
   const requested = detectUILanguage(saved, globalThis.navigator?.languages ?? [globalThis.navigator?.language]);
   // Always load the reference catalog for per-key fallback.
   const fallback = await readCatalog(FALLBACK);
@@ -40,7 +46,7 @@ export async function initI18n() {
 }
 export function t(key, params = {}) {
   const value = Object.hasOwn(messages,key) ? messages[key] : Object.hasOwn(fallbackMessages,key) ? fallbackMessages[key] : key;
-  return value.replace(/\{(\w+)\}/g, (match,name) => Object.hasOwn(params,name) ? String(params[name]) : match);
+  return value.replace(/\{(\w+)\}/g, (match,name) => name==='appName' ? APP_NAME : Object.hasOwn(params,name) ? String(params[name]) : match);
 }
 // Preserve the existing French zero-count wording, and handle singular/plural in English.
 export function plural(key, count, params = {}) {

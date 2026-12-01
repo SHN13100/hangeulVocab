@@ -4,7 +4,7 @@ export const CONJ_MODES = ['conj-l1','conj-tense','conj-l2','conj-errors'];
 export const isConjugationMode = mode => CONJ_MODES.includes(mode);
 export const directionFor = mode => mode === 'conj-l2' ? 'l2' : 'l1';
 export const sessionKey = (mode,tenseId) => mode === 'conj-tense' ? `${mode}:${tenseId}` : mode;
-// One stable question group per word and tense; shared between all and filtered FR modes.
+// One stable question group per word and tense; shared between all and filtered L1 modes.
 export function trainingPool(data,mode,tenseId=null) {
   const reverse=mode==='conj-l2';
   return data.verbes.flatMap(verb=>verb.temps.filter(t=>
@@ -39,7 +39,7 @@ export function conjugationErrorRows(data,stats){
   }).filter(x=>x.errors>0).sort((a,b)=>b.errors-a.errors);
 }
 
-// Direction-specific pools: FR prompts are infinitives, KO prompts are conjugated forms.
+// Direction-specific pools: L1 prompts are infinitives, L2 prompts are conjugated forms.
 export class ConjugationErrorScheduler {
   constructor(data,rng=Math.random){
     this.pools={l1:trainingPool(data,'conj-l1'),l2:trainingPool(data,'conj-l2')};

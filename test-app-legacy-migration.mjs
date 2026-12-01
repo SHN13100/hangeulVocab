@@ -25,7 +25,7 @@ const conjugations={temps:[{id:1,nom:'Présent'},{id:3,nom:'Futur'},{id:4,nom:'V
 for(const w of vocabulary){w.classId=1;w.conjugable=true;}for(const t of conjugations.temps)t.classId=1;
 const classes=[{id:1,name:'Coréen',l1:{name:'Français',code:'fr',ignoreCase:true,ignoreAccents:true},l2:{name:'Coréen',code:'ko',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:true,revision:true}}];
 globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('/locales/')?JSON.parse(readFileSync(new URL(url,import.meta.url),'utf8')):url.includes('classes')?classes:url.includes('vocabulary')?vocabulary:url.includes('revision')?{categories:[],fiches:[]}:conjugations});
-const settle=()=>new Promise(r=>setImmediate(r));const payload=()=>JSON.parse(storage.get("hangeul-revision:v2:/hangeul/:class:1"));
+const settle=()=>new Promise(r=>setImmediate(r));const payload=()=>JSON.parse(storage.get("memoa-progress:v1:/hangeul/:class:1"));
 
 
 const legacy={version:2,stats:{'2:fr:apprendre':{errors:3,streak:1},'5:ko:듣다':{errors:2,streak:0}},mode:'fr',activeTab:'training',trainingGroup:'vocabulary',quizOpen:true,conjugationStats:{'2/3:fr:apprendre':{errors:4,streak:1}},conjugationSessions:{},sessions:{fr:{scheduler:{version:2,queue:[{id:5,lang:'fr'}],pending:[],baseCount:1,last:2,position:1},current:{id:2,lang:'fr',variant:'apprendre'},answer:'wrong',result:{correct:false,points:3},correctCount:0,wrongCount:1}}};
@@ -41,11 +41,13 @@ console.log('Migration automatique du localStorage, reprise exacte, et ancienne 
 // independent boot in a mocked DOM; class 2 has no conjugation features.
 classes.push({id:2,name:'Test libre',l1:{name:'toto',ignoreCase:true,ignoreAccents:false},l2:{name:'tata',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:false,revision:false}});
 vocabulary.push({id:99,classId:2,conjugable:false,l1:['France'],l2:['Paris']});
-const before=storage.get('hangeul-revision:v2:/hangeul/:class:1');
+const before=storage.get('memoa-progress:v1:/hangeul/:class:1');
+const oldSecondKey='hangeul-revision:v2:/hangeul/:class:2';const oldSecond={version:3,classId:2,stats:{'99:l1:France':{errors:2,streak:1}},mode:'l1',sessions:{},conjugationStats:{},conjugationSessions:{},activeTab:'dictionary',quizOpen:false};storage.set(oldSecondKey,JSON.stringify(oldSecond));
 location.search='?class=2';await import('./app.js?second-class');await settle();await settle();
-const second=()=>JSON.parse(storage.get('hangeul-revision:v2:/hangeul/:class:2'));
-assert.equal(second().classId,2);assert.deepEqual(second().stats,{});assert.equal($('mode-label-l1').textContent,'toto → tata');assert.equal(tabs.find(b=>b.dataset.tab==='conjugation').hidden,true);
-await $('start').fire('click');await settle();assert.equal($('prompt').textContent,'France');$('answer').value='Wrong';$('answer-form').fire('submit');assert.equal(second().stats['99:l1:France'].errors,1);assert.equal(storage.get('hangeul-revision:v2:/hangeul/:class:1'),before);
+const second=()=>JSON.parse(storage.get('memoa-progress:v1:/hangeul/:class:2'));
+assert.equal(second().classId,2);assert.deepEqual(second().stats,oldSecond.stats);assert.equal($('mode-label-l1').textContent,'toto → tata');assert.equal(tabs.find(b=>b.dataset.tab==='conjugation').hidden,true);
+await $('start').fire('click');await settle();assert.equal($('prompt').textContent,'France');$('answer').value='Wrong';$('answer-form').fire('submit');assert.equal(second().stats['99:l1:France'].errors,3);assert.deepEqual(JSON.parse(storage.get(oldSecondKey)),oldSecond);assert.equal(storage.get('memoa-progress:v1:/hangeul/:class:1'),before);
+await import('./app.js?second-reload');await settle();await settle();assert.equal(second().stats['99:l1:France'].errors,3);
 // Homepage does not touch any progress and loads one complete data snapshot.
 const snapshot=[...storage];const calls=[];const previousFetch=fetch;globalThis.fetch=async url=>{calls.push(url);return previousFetch(url);};location.search='';await import('./app.js?home');await settle();assert.deepEqual(calls,['./locales/fr.json','./data/classes.json','./data/vocabulary.json','./data/conjugations.json','./data/revision.json']);assert.deepEqual([...storage],snapshot);assert.equal($('class-list').children.length,2);
 console.log('Deuxième classe et accueil : progression indépendante, fonctionnalités et noms libres : OK');

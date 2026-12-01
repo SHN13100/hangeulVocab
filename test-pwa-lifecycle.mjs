@@ -19,7 +19,7 @@ try{
   foreground();await settle();assert.equal(updates,1);
   nav.onLine=false;event(win,'offline');assert.equal($('pwa-connection').hidden,false);foreground();await settle();assert.equal(updates,1);
   nav.onLine=true;event(win,'online');await settle();assert.equal(updates,2);assert.equal($('pwa-connection').hidden,true);
-  const waiting=new EventTarget();waiting.state='installing';waiting.postMessage=msg=>{assert.equal(msg.type,'HANGEUL_SKIP_WAITING');posted++;};reg.installing=waiting;event(reg,'updatefound');waiting.state='installed';reg.waiting=waiting;event(waiting,'statechange');assert.equal($('pwa-update').hidden,false);
+  const waiting=new EventTarget();waiting.state='installing';waiting.postMessage=msg=>{assert.equal(msg.type,'MEMOA_SKIP_WAITING');posted++;};reg.installing=waiting;event(reg,'updatefound');waiting.state='installed';reg.waiting=waiting;event(waiting,'statechange');assert.equal($('pwa-update').hidden,false);
   $('pwa-update-later').click();assert.equal($('pwa-update').hidden,true);foreground();await settle();assert.equal($('pwa-update').hidden,false);
   saveOK=false;$('pwa-update-apply').click();assert.equal(posted,0);assert.equal(reloads,0);assert.match($('pwa-update-message').textContent,/sauvegarder/);
   saveOK=true;$('pwa-update-apply').click();assert.equal(saves,2);assert.equal(posted,1);assert.equal(reloads,0);assert.equal($('pwa-update-apply').disabled,true);

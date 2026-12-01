@@ -1,3 +1,4 @@
+import {CACHE_HEADER} from './app-config.js';
 import {t} from './i18n.js';
 import {currentClass} from './class-context.js';
 import {validateClasses as checkClasses,validateSnapshot,fetchSnapshot,SNAPSHOT_PATH} from './data-snapshot.js';
@@ -12,7 +13,7 @@ export async function loadClasses(){
   let data;
   if(globalThis.navigator?.serviceWorker?.controller){
     const response=await fetch(SNAPSHOT_PATH,{cache:'no-store'});
-    if(response.ok){data=validateSnapshot(await response.json(),t);cachedData=response.headers.get('X-Hangeul-Cache')==='fallback';}
+    if(response.ok){data=validateSnapshot(await response.json(),t);cachedData=response.headers.get(CACHE_HEADER)==='fallback';}
     else if(response.status!==404)throw Error(t('pwa.dataUnavailable'));
   }
   snapshot=data??await fetchSnapshot(fetch,'./',t);
