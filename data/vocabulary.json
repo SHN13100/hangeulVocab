@@ -1,6 +1,6 @@
 [
   {"id":1,"fr":["école"],"ko":["학교"]},
-  {"id":2,"fr":["apprendre"],"ko":["배우다"], "description":"faire l'effort de..."},
+  {"id":2,"fr":["apprendre"],"ko":["배우다"], "description":"... de quelque chose ou de quelqu'un"},
   {"id":3,"fr":["enseigner","donner des cours"],"ko":["가르치다"]},
   {"id":4,"fr":["rendez-vous","promesse"],"ko":["약속"]},
   {"id":5,"fr":["écouter","entendre"],"ko":["듣다"]},
@@ -37,5 +37,6 @@
   {"id":36,"fr":["avoir chaud","faire chaud"],"ko":["덥다"],"description":"température / ressenti"},
   {"id":37,"fr":["être chaud","être brulant"],"ko":["뜨겁다"],"description":"au toucher"},
   {"id":38,"fr":["tout à l'heure","il y a un moment"],"ko":["아까"],"description":"dans le passé proche"},
-  {"id":39,"fr":["tout à l'heure","dans un moment"],"ko":["이따가"],"description":"dans le futur proche (aujourd'hui)"}
+  {"id":39,"fr":["tout à l'heure","dans un moment"],"ko":["이따가"],"description":"dans le futur proche (aujourd'hui)"},
+  {"id":40,"fr":["étudier"],"ko":["공부하다"], "description":"faire l'effort sois même (travailler seul, exercices, etc...)"}
 ]
