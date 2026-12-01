@@ -1,13 +1,13 @@
 // Hangeul PWA. Scope-specific names protect other projects on github.io.
 const SCOPE = self.registration.scope;
 const PREFIX = `hangeul:${SCOPE}:`;
-const CACHE = `${PREFIX}v2`;
+const CACHE = `${PREFIX}v9`;
 const url = path => new URL(path, SCOPE).href;
 const HOME = url('./');
 const INDEX = url('./index.html');
 const ASSETS = [
   './index.html', './style.css', './app.js', './engine.js',
-  './data/vocabulary.json', './manifest.webmanifest',
+  './data/vocabulary.json', './data/conjugations.json', './conjugation.js', './conjugation-training.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-1024.png'
 ].map(url);
 const KNOWN = new Set(ASSETS);
