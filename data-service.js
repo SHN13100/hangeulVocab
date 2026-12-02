@@ -9,7 +9,7 @@ export const usingCachedData=()=>cachedData;
 export async function loadClasses(){
   cachedData=false;
   // A controlled page gets one snapshot from the worker. On the first visit,
-  // read and validate all four files directly.
+  // read and validate all five files directly.
   let data;
   if(globalThis.navigator?.serviceWorker?.controller){
     const response=await fetch(SNAPSHOT_PATH,{cache:'no-store'});
@@ -24,6 +24,8 @@ export async function loadVocabulary(){return activeData().vocabulary.filter(w=>
 export async function loadClassConjugations(){
   const {vocabulary,conjugations:data}=activeData(),id=currentClass().id;
   const ids=new Set(vocabulary.filter(w=>w.classId===id).map(w=>w.id));
-  return {...data,temps:data.temps.filter(t=>t.classId===id),conjugaisons:data.conjugaisons.filter(g=>ids.has(g.wordId))};
+  return {...data,groups:(data.groups??[]).filter(g=>g.classId===id),temps:data.temps.filter(t=>t.classId===id),conjugaisons:data.conjugaisons.filter(g=>ids.has(g.wordId))};
 }
 export async function loadClassRevision(){const data=activeData().revision,id=currentClass().id;return {...data,categories:data.categories.filter(c=>c.classId===id),fiches:data.fiches.filter(f=>f.classId===id)};}
+
+export async function loadExclusions(){return activeData().exclusions.filter(e=>e.classId===currentClass().id);}

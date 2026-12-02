@@ -1,6 +1,6 @@
 // A snapshot is one validated, immutable-by-convention set of all course data.
 // This module has no DOM, locale, active class or persistence dependency.
-export const DATA_NAMES = Object.freeze(['classes','vocabulary','conjugations','revision']);
+export const DATA_NAMES = Object.freeze(['classes','vocabulary','conjugations','revision','exclusions']);
 export const SNAPSHOT_PATH = './data/__kongbu_snapshot__.json';
 const idOK = id => Number.isSafeInteger(id) && id > 0;
 const textOK = s => typeof s === 'string' && !!s.trim();
@@ -41,10 +41,20 @@ export function validateSnapshot(data,t=fallback){
     if(w.selfAssessment!==undefined&&(!objectOK(w.selfAssessment)||Object.keys(w.selfAssessment).length!==2||!sides.every(s=>typeof w.selfAssessment[s]==='boolean')))throw Error(t('error.wordSelfAssessment',{id:w.id}));
     if(!exampleOK(w.exemple))throw Error(t('error.wordExample',{id:w.id}));
   }
+  const exclusions=data.exclusions;
+  if(!Array.isArray(exclusions))throw Error(t('error.exclusions'));
+  const excluded=new Set();
+  for(const entry of exclusions){
+    if(!objectOK(entry)||!idOK(entry.wordId)||!idOK(entry.classId)||words.get(entry.wordId)?.classId!==entry.classId||excluded.has(entry.wordId))throw Error(t('error.exclusions'));
+    excluded.add(entry.wordId);
+  }
   const c=data.conjugations;
   if(!objectOK(c)||!Array.isArray(c.conjugaisons))throw Error(t('error.conjFormat'));
+  const groups=owned(c.groups===undefined?[]:c.groups,t('data.tenseGroups'));
+  for(const g of groups.values())if(!textOK(g.nom))throw Error(t('error.tenseGroup'));
   const tenses=owned(c.temps,t('data.tenses'));
-  for(const tense of tenses.values())if(!textOK(tense.nom))throw Error(t('error.tense',{id:tense.id}));
+  for(const tense of tenses.values())if(tense.groupId!=null&&(!idOK(tense.groupId)||groups.get(tense.groupId)?.classId!==tense.classId))throw Error(t('error.tenseGroupRef',{id:tense.id}));
+  for(const tense of tenses.values())if(!textOK(tense.nom)||(Object.hasOwn(tense,'trainingExcluded')&&typeof tense.trainingExcluded!=='boolean'))throw Error(t('error.tense',{id:tense.id}));
   const seen=new Set();
   for(const g of c.conjugaisons){
     const word=words.get(g?.wordId);

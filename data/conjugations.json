@@ -3,7 +3,8 @@
     {
       "id": 1,
       "nom": "Présent polie",
-      "classId": 1
+      "classId": 1,
+      "groupId": 608941566616553
     },
     {
       "id": 2,
@@ -242,6 +243,13 @@
           ]
         }
       ]
+    }
+  ],
+  "groups": [
+    {
+      "id": 608941566616553,
+      "classId": 1,
+      "nom": "Présent"
     }
   ]
 }

@@ -24,7 +24,7 @@ const vocabulary=[{id:2,l1:['apprendre'],l2:['배우다']},{id:5,l1:['écouter']
 const conjugations={temps:[{id:1,nom:'Présent'},{id:3,nom:'Futur'},{id:4,nom:'Vide'}],conjugaisons:[{wordId:2,temps:[{tempsId:1,l1:["j'apprends"],l2:['배워요']},{tempsId:3,l1:["j'apprendrai"],l2:['배울 거예요']}]},{wordId:5,temps:[]}]};
 for(const w of vocabulary){w.classId=1;w.conjugable=true;}for(const t of conjugations.temps)t.classId=1;
 const classes=[{id:1,name:'Coréen',l1:{name:'Français',code:'fr',ignoreCase:true,ignoreAccents:true},l2:{name:'Coréen',code:'ko',ignoreCase:true,ignoreAccents:false},features:{vocabulary:true,conjugation:true,revision:true}}];
-globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('/locales/')?JSON.parse(readFileSync(new URL(url,import.meta.url),'utf8')):url.includes('classes')?classes:url.includes('vocabulary')?vocabulary:url.includes('revision')?{categories:[],fiches:[]}:conjugations});
+globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('/locales/')?JSON.parse(readFileSync(new URL(url,import.meta.url),'utf8')):url.includes('classes')?classes:url.includes('vocabulary')?vocabulary:url.includes('exclusions')?[]:url.includes('revision')?{categories:[],fiches:[]}:conjugations});
 const settle=()=>new Promise(r=>setImmediate(r));const payload=()=>JSON.parse(storage.get("kongbu-progress:v1:/kongbu/:class:1"));
 
 
@@ -57,10 +57,10 @@ await importFile({...saved,classId:undefined});assert.equal(storage.get(secondKe
 await importFile(saved);assert.deepEqual(second().stats,saved.stats);
 console.log('Current format imports and rejection of unsupported formats or class IDs: OK');
 // Homepage does not touch any progress and loads one complete data snapshot.
-const snapshot=[...storage];const calls=[];const previousFetch=fetch;globalThis.fetch=async url=>{calls.push(url);return previousFetch(url);};location.search='';await import('./app.js?home');await settle();assert.deepEqual(calls,['./locales/fr.json','./data/classes.json','./data/vocabulary.json','./data/conjugations.json','./data/revision.json']);assert.deepEqual([...storage],snapshot);assert.equal($('class-list').children.length,2);
+const snapshot=[...storage];const calls=[];const previousFetch=fetch;globalThis.fetch=async url=>{calls.push(url);return previousFetch(url);};location.search='';await import('./app.js?home');await settle();assert.deepEqual(calls,['./locales/fr.json','./data/classes.json','./data/vocabulary.json','./data/conjugations.json','./data/revision.json','./data/exclusions.json']);assert.deepEqual([...storage],snapshot);assert.equal($('class-list').children.length,2);
 console.log('Deuxième classe et accueil : progression indépendante, fonctionnalités et noms libres : OK');
 // Archived classes remain in the data catalog for integrity checks, but cannot be opened.
 classes[1].archived=true;
 location.search='?class=2';calls.length=0;await import('./app.js?archived');await settle();await settle();
-assert.deepEqual(calls,['./locales/fr.json','./data/classes.json','./data/vocabulary.json','./data/conjugations.json','./data/revision.json']);assert.equal($('class-list').children.length,1);assert.deepEqual([...storage],snapshot);
+assert.deepEqual(calls,['./locales/fr.json','./data/classes.json','./data/vocabulary.json','./data/conjugations.json','./data/revision.json','./data/exclusions.json']);assert.equal($('class-list').children.length,1);assert.deepEqual([...storage],snapshot);
 console.log('Archived class excluded from picker and direct URL; progress untouched: OK');

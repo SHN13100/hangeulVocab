@@ -72,6 +72,13 @@
 .conjugation-group-match > summary .conjugation-match-label { margin-left: 0; }
 .conjugation-tenses { display: grid; gap: 8px; padding: 0 10px 10px; }
 .conjugation-group:not([open]) > .conjugation-tenses { display: none; }
+.conjugation-category {border:1px solid var(--line);border-radius:10px;min-width:0;background:var(--surface)}
+.conjugation-category > summary {cursor:pointer;padding:12px;display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere;list-style:none}
+.conjugation-category > summary::-webkit-details-marker {display:none}
+.conjugation-category > summary::before {content:'›';font-size:18px;flex:none}
+.conjugation-category[open] > summary::before {transform:rotate(90deg)}
+.conjugation-category > summary:focus-visible {outline:3px solid #78a895;outline-offset:2px}
+.conjugation-category:not([open]) > .conjugation-tenses {display:none}
 .conjugation-tense { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .conjugation-tense.conjugation-match { background: var(--accent); border-color: #9ab8a7; }
 .conjugation-tense summary {
@@ -298,3 +305,10 @@ body.pwa-update-visible { padding-bottom:calc(170px + env(safe-area-inset-bottom
 .assessment-question{text-align:center;font-weight:650;margin:18px 0 10px}
 .assessment-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .assessment-actions .assessment-wrong{background:#fbe9e5;color:#8b302b;border:1px solid #eacac4}
+
+/* Beta exclusion action and accessible native dialog. */
+.exclude-word{display:block;margin:10px auto 0;font-size:.85rem}
+.exclusion-dialog{width:min(420px,calc(100% - 32px));max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:24px;color:inherit;background:var(--surface);box-shadow:0 12px 40px #0003}
+.exclusion-dialog::backdrop{background:#0006}
+.exclusion-dialog h2{margin-top:0}
+.exclusion-dialog button{width:100%}

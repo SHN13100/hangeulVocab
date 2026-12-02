@@ -31,7 +31,7 @@ const words=[{id:7,conjugable:true,l1:['apprendre'],l2:['배우다']},{id:8,l1:[
 const raw={temps:[{id:1,nom:'Present'},{id:2,nom:'Future'}],conjugaisons:[{wordId:7,temps:[{tempsId:1,l1:["J’apprends"],l2:['배워요']},{tempsId:2,l1:["J’apprendrai"],l2:['배울 거예요']}]},{wordId:8,temps:[{tempsId:1,l1:['J’écoute'],l2:['들어요']}]}]};
 const snapshot=structuredClone(raw);
 const data=()=>validateConjugations(raw,words);
-let stats=record({},'7/1','l1','apprendre',false);stats=record(stats,'7/2','l2','배울 거예요',false);
+let stats=record({},'7/1','l1','J’apprends',false);stats=record(stats,'7/2','l2','배울 거예요',false);
 const originalStats=structuredClone(stats);
 assert.equal(conjugationErrorRows(data(),stats).length,2);
 assert.deepEqual(trainingPool(data(),'conj-l1').map(w=>w.wordId),[7,7,8]);

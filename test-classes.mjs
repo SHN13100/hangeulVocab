@@ -11,7 +11,7 @@ const classes=[{id:1,name:'Coréen',l1:policy('Français',true),l2:policy('Coré
 const vocabulary=[{id:1,classId:1,conjugable:true,l1:['apprendre'],l2:['배우다']},{id:2,classId:2,conjugable:true,l1:['France'],l2:['Paris']}];
 const conjugations={temps:[{id:1,classId:1,nom:'Présent'},{id:2,classId:2,nom:'Autre'}],conjugaisons:[{wordId:1,temps:[{tempsId:1,l2:['배워요']}]},{wordId:2,temps:[{tempsId:2,l2:['Paris']}]}]};
 const revision={categories:[{id:1,classId:1,nom:'Grammaire'},{id:2,classId:2,nom:'Europe'}],fiches:[{id:1,classId:1,categoryId:1,titre:'Test',content:'<p>Test</p>'},{id:2,classId:2,categoryId:2,titre:'Test',content:'<p>Test</p>'},{id:3,classId:2,titre:'Sans catégorie',content:'<p>Test</p>'}]};
-const datasets={classes,vocabulary,conjugations,revision};globalThis.fetch=async url=>({ok:true,json:async()=>structuredClone(datasets[url.split('/').pop().split('.')[0]])});
+const datasets={classes,vocabulary,conjugations,revision,exclusions:[]};globalThis.fetch=async url=>({ok:true,json:async()=>structuredClone(datasets[url.split('/').pop().split('.')[0]])});
 assert.throws(()=>languagePolicy('l1'),/No active class/);
 assert.throws(()=>normalize('test','l2'),/No active class/);
 await loadClasses();setClass(classes[0]);assert.throws(()=>languagePolicy('fr'),/Unknown side/);assert.deepEqual((await loadVocabulary()).map(w=>w.id),[1]);assert.deepEqual((await loadClassConjugations()).temps.map(t=>t.id),[1]);assert.deepEqual((await loadClassRevision()).fiches.map(f=>f.id),[1]);assert.equal(normalize('École','l1'),'ecole');

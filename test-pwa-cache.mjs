@@ -6,7 +6,7 @@ const scope='https://example.test/kongbu/',url=p=>new URL(p,scope).href;
 const prefix=`kongbu:${scope}:`,cacheName=prefix+'v'+APP_VERSION,snapshotURL=url(SNAPSHOT_PATH);
 const policy=name=>({name,ignoreCase:true,ignoreAccents:false});
 const cls=(id,name)=>({id,name,l1:policy('Question'),l2:policy('Answer'),features:{vocabulary:true,conjugation:true,revision:true}});
-const dataset={classes:[cls(1,'One'),cls(2,'Two')],vocabulary:[{id:1,classId:1,conjugable:true,l1:['A'],l2:['B']},{id:2,classId:2,conjugable:false,l1:['C'],l2:['D']}],conjugations:{temps:[{id:1,classId:1,nom:'Present'}],conjugaisons:[{wordId:1,temps:[{tempsId:1,l1:['a'],l2:['b']}]}]},revision:{categories:[{id:1,classId:2,nom:'Test'}],fiches:[{id:1,classId:2,categoryId:1,titre:'T',content:'<p>Text</p>'}]}};
+const dataset={exclusions:[],classes:[cls(1,'One'),cls(2,'Two')],vocabulary:[{id:1,classId:1,conjugable:true,l1:['A'],l2:['B']},{id:2,classId:2,conjugable:false,l1:['C'],l2:['D']}],conjugations:{temps:[{id:1,classId:1,nom:'Present'}],conjugaisons:[{wordId:1,temps:[{tempsId:1,l1:['a'],l2:['b']}]}]},revision:{categories:[{id:1,classId:2,nom:'Test'}],fiches:[{id:1,classId:2,categoryId:1,titre:'T',content:'<p>Text</p>'}]}};
 let source=structuredClone(dataset),offline=false,failName=null,failPut=false,networkCount=0,claimCount=0,skipCount=0,blockAsset=null;
 class MemoryCache{
   constructor(){this.entries=new Map();}
@@ -31,12 +31,14 @@ await lifecycle('message',{type:'SKIP_WAITING'});assert.equal(skipCount,1);
 await lifecycle('activate');assert.equal(claimCount,1);assert.deepEqual((await caches.keys()).sort(),['another-project','kongbu:https://example.test/other/:v26',cacheName].sort());
 // Online: content refresh is independent of the pinned application version.
 source.classes.push(cls(3,'Three'));source.vocabulary.push({id:3,classId:3,conjugable:false,l1:['E'],l2:['F']});
-const before=networkCount;const [r1,r2]=await Promise.all([request(SNAPSHOT_PATH),request(SNAPSHOT_PATH)]);assert.equal(networkCount-before,4);assert.deepEqual(await r1.json(),source);assert.deepEqual(await r2.json(),source);assert.equal(r1.headers.get('X-Kongbu-Cache'),'fresh');
+const before=networkCount;const [r1,r2]=await Promise.all([request(SNAPSHOT_PATH),request(SNAPSHOT_PATH)]);assert.equal(networkCount-before,DATA_NAMES.length);assert.deepEqual(await r1.json(),source);assert.deepEqual(await r2.json(),source);assert.equal(r1.headers.get('X-Kongbu-Cache'),'fresh');
+source.exclusions=[{wordId:1,classId:1}];await request(SNAPSHOT_PATH);
 const committed=structuredClone(source);
 // An invalid relation, missing resource, or write error cannot publish a partial snapshot.
 source.vocabulary[0].classId=999;let response=await request(SNAPSHOT_PATH);assert.equal(response.headers.get('X-Kongbu-Cache'),'fallback');assert.deepEqual(await response.json(),committed);
 source=structuredClone(committed);source.revision.fiches[0].categoryId=999;response=await request(SNAPSHOT_PATH);assert.deepEqual(await response.json(),committed);
-source=structuredClone(committed);failName='conjugations';response=await request(SNAPSHOT_PATH);assert.deepEqual(await response.json(),committed);failName=null;
+source=structuredClone(committed);source.exclusions=[{wordId:1,classId:2}];response=await request(SNAPSHOT_PATH);assert.deepEqual(await response.json(),committed);
+source=structuredClone(committed);failName='exclusions';response=await request(SNAPSHOT_PATH);assert.deepEqual(await response.json(),committed);failName=null;
 source.classes[0].name='Changed';failPut=true;response=await request(SNAPSHOT_PATH);assert.deepEqual(await response.json(),committed);failPut=false;
 // Offline shell, navigation with class query, both catalogs, all classes and data are cached.
 offline=true;response=await request(SNAPSHOT_PATH);assert.equal(response.headers.get('X-Kongbu-Cache'),'fallback');assert.deepEqual(await response.json(),committed);
@@ -69,6 +71,7 @@ for(const iconPath of iconURLs){
 assert.equal(revisions.size,1);
 
 assert.deepEqual(await (await request('data/vocabulary.json')).json(),committed.vocabulary);
+assert.deepEqual(await (await request('data/exclusions.json')).json(),committed.exclusions);
 assert.equal(request('admin-local/server.py'),undefined);assert.equal(request('app.js','cors','POST'),undefined);
 // A return to connectivity refreshes content without needing a new shell.
 offline=false;response=await request(SNAPSHOT_PATH);assert.equal(response.headers.get('X-Kongbu-Cache'),'fresh');assert.deepEqual(await response.json(),source);

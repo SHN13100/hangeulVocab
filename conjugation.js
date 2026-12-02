@@ -7,7 +7,7 @@ const PAGE_SIZE = 10;
 const $ = id => document.getElementById(id);
 const languages = ['l1', 'l2'];
 let vocabulary = [], linkedById = new Map(), selectedId = null;
-let verbs = null, tenseNames = new Map(), loading = null, bound = false, page = 1, results = [];
+let verbs = null, tenseNames = new Map(), excludedTenseIds = new Set(), tenseGroups = [], tenseGroupIds = new Map(), loading = null, bound = false, page = 1, results = [];
 
 function el(tag, text = '', cls = '') {
   const node = document.createElement(tag);
@@ -28,13 +28,28 @@ export function validateConjugations(data, words) {
   if (!data || !Array.isArray(data.temps) || !Array.isArray(data.conjugaisons)) {
     throw Error(t('error.conjFormat'));
   }
-  const types = new Map(), byId = new Map(words.map(w => [w.id, w]));
+  const groups = data.groups===undefined?[]:data.groups;
+  if(!Array.isArray(groups))throw Error(t('error.tenseGroup'));
+  const groupMap=new Map();
+  for(const g of groups){
+    if(!g||!Number.isSafeInteger(g.id)||g.id<1||groupMap.has(g.id)||typeof g.nom!=='string'||!g.nom.trim())throw Error(t('error.tenseGroup'));
+    groupMap.set(g.id,g);
+  }
+  const groupIds=new Map();
+  const types = new Map(), excluded = new Set(), byId = new Map(words.map(w => [w.id, w]));
   for (const type of data.temps) {
     if (!type || !Number.isSafeInteger(type.id) || type.id < 1 || types.has(type.id) ||
+        (Object.hasOwn(type,'trainingExcluded') && typeof type.trainingExcluded !== 'boolean') ||
         typeof type.nom !== 'string' || !type.nom.trim()) {
       throw Error(t('error.tense',{id:type?.id??'?'}));
     }
+    if(type.groupId!=null){
+      const g=groupMap.get(type.groupId);
+      if(!g||g.classId!==type.classId)throw Error(t('error.tenseGroupRef',{id:type.id}));
+      groupIds.set(type.id,type.groupId);
+    }
     types.set(type.id, type.nom.trim());
+    if(type.trainingExcluded===true)excluded.add(type.id);
   }
   const ids = new Set(), joined = [];
   for (const entry of data.conjugaisons) {
@@ -55,7 +70,7 @@ export function validateConjugations(data, words) {
     const word = byId.get(entry.wordId);
     if (word.conjugable === true) joined.push({id: word.id, description: word.description, infinitif: word, temps: normalized});
   }
-  return {verbes: joined, tenseNames: types};
+  return {verbes: joined, tenseNames: types, excludedTenseIds: excluded, tenseGroups:groups, tenseGroupIds:groupIds};
 }
 function terms(query) {
   // Les apostrophes typographiques et droites sont équivalentes dans la recherche.
@@ -114,7 +129,7 @@ function renderVerb(verb, query) {
   }
   group.append(groupSummary);
   const list = el('div', '', 'conjugation-tenses');
-  for (const tense of verb.temps) {
+  function renderTense(tense) {
     const card = el('details', '', 'conjugation-tense');
     const matched = !!(query.l1 || query.l2) && matches(tense, query);
     if (matched) card.classList.add('conjugation-match');
@@ -126,8 +141,22 @@ function renderVerb(verb, query) {
     const examples = renderExample(tense.exemple);
     if (examples) content.append(examples);
     card.append(content);
-    list.append(card);
+    return card;
   }
+  for(const g of tenseGroups){
+    const forms=verb.temps.filter(tense=>tenseGroupIds.get(tense.tempsId)===g.id);
+    if(!forms.length)continue;
+    const section=el('details','','conjugation-category');
+    const heading=el('summary',g.nom);
+    heading.append(el('span',plural('conjugation.tenseCount',forms.length),'conjugation-group-count'));
+    const found=!!(query.l1||query.l2)&&forms.some(tense=>matches(tense,query));
+    if(found){section.open=true;section.classList.add('conjugation-group-match');}
+    section.append(heading);
+    const inner=el('div','','conjugation-tenses');
+    for(const tense of forms)inner.append(renderTense(tense));
+    section.append(inner);list.append(section);
+  }
+  for(const tense of verb.temps)if(!tenseGroupIds.has(tense.tempsId))list.append(renderTense(tense));
   if (!verb.temps.length) list.append(el('p', t('conjugation.emptyForms'), 'muted'));
   group.append(list);
   article.append(group);
@@ -170,6 +199,8 @@ export function loadConjugations() {
       const validated = validateConjugations(await loadClassConjugations(), vocabulary);
       verbs = validated.verbes;
       tenseNames = validated.tenseNames;
+      excludedTenseIds = validated.excludedTenseIds;
+      tenseGroups=validated.tenseGroups;tenseGroupIds=validated.tenseGroupIds;
       linkedById = new Map(verbs.map(v => [v.id, v]));
     } finally { loading = null; }
   })();
@@ -177,7 +208,7 @@ export function loadConjugations() {
 }
 export async function getConjugationData() {
   await loadConjugations();
-  return {verbes:verbs,tenseNames};
+  return {verbes:verbs,tenseNames,excludedTenseIds,tenseGroups,tenseGroupIds};
 }
 export async function openConjugation(wordId = null) {
   if (!bound) {

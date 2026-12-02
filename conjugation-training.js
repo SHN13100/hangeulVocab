@@ -4,19 +4,25 @@ export const CONJ_MODES = ['conj-l1','conj-tense','conj-l2','conj-errors'];
 export const isConjugationMode = mode => CONJ_MODES.includes(mode);
 export const directionFor = mode => mode === 'conj-l2' ? 'l2' : 'l1';
 export const sessionKey = (mode,tenseId) => mode === 'conj-tense' ? `${mode}:${tenseId}` : mode;
+// Group labels are presentation only: IDs and statistical keys remain unchanged.
+export function tenseLabel(data,id){
+  const group=data.tenseGroups?.find(g=>g.id===data.tenseGroupIds?.get(id));
+  const name=data.tenseNames.get(id);
+  return group?`${group.nom} — ${name}`:name;
+}
 // One stable question group per word and tense; shared between all and filtered L1 modes.
 export function trainingPool(data,mode,tenseId=null) {
-  const reverse=mode==='conj-l2';
-  return data.verbes.flatMap(verb=>verb.temps.filter(t=>
-    (mode!=='conj-tense'||t.tempsId===tenseId) && t.l2?.length && (!reverse||t.l1?.length)
+  return data.verbes.filter(verb=>!data.excludedWordIds?.has(verb.id)).flatMap(verb=>verb.temps.filter(t=>
+    !data.excludedTenseIds?.has(t.tempsId) && (mode!=='conj-tense'||t.tempsId===tenseId) && t.l1?.length && t.l2?.length
   ).map(t=>({
-    id:`${verb.id}/${t.tempsId}`,wordId:verb.id,tenseId:t.tempsId,tenseName:data.tenseNames.get(t.tempsId),
-    l1:reverse?t.l1:verb.infinitif.l1,l2:t.l2,description:verb.description
+    id:`${verb.id}/${t.tempsId}`,wordId:verb.id,tenseId:t.tempsId,tenseName:tenseLabel(data,t.tempsId),
+    l1:t.l1,l2:t.l2,description:verb.description
   })));
 }
 export function trainingTenses(data){
   const available=new Set(trainingPool(data,'conj-l1').map(w=>w.tenseId));
-  return [...data.tenseNames].map(([id,nom])=>({id,nom,available:available.has(id)}));
+  const choices=[...data.tenseNames].filter(([id])=>!data.excludedTenseIds?.has(id)).map(([id,nom])=>({id,nom,available:available.has(id),groupId:data.tenseGroupIds?.get(id)??null}));
+  return [...(data.tenseGroups??[]).flatMap(g=>choices.filter(c=>c.groupId===g.id)),...choices.filter(c=>c.groupId===null)];
 }
 export function conjugationAnswers(pool,word,lang,variant){
   const prompt=normalize(variant,lang), target=lang==='l1'?'l2':'l1';
@@ -35,11 +41,13 @@ export function validateConjugationStats(value={}) {
 export function conjugationErrorRows(data,stats){
   return ['conj-l1','conj-l2'].flatMap(mode=>{
     const lang=directionFor(mode);
-    return trainingPool(data,mode).flatMap(w=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})));
-  }).filter(x=>x.errors>0).sort((a,b)=>b.errors-a.errors);
+    const pool=trainingPool(data,mode);
+    return pool.flatMap(w=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})))
+      .filter(x=>x.errors>0).map(x=>({...x,answers:conjugationAnswers(pool,x.w,lang,x.variant)}));
+  }).sort((a,b)=>b.errors-a.errors);
 }
 
-// Direction-specific pools: L1 prompts are infinitives, L2 prompts are conjugated forms.
+// Both directions use conjugated forms; keep separate queues for each direction.
 export class ConjugationErrorScheduler {
   constructor(data,rng=Math.random){
     this.pools={l1:trainingPool(data,'conj-l1'),l2:trainingPool(data,'conj-l2')};

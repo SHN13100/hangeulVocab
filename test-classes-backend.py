@@ -16,7 +16,7 @@ def main():
         root=Path(tmp);data=root/'data';data.mkdir()
         def cfg(id,name):
             return {'id':id,'name':name,'l1':{'name':'toto','ignoreCase':True,'ignoreAccents':False},'l2':{'name':'tata','ignoreCase':True,'ignoreAccents':False},'features':{'vocabulary':True,'conjugation':True,'revision':True}}
-        original={'classes.json':[cfg(1,'Coréen'),cfg(2,'Test')], 'vocabulary.json':[{'id':7,'classId':1,'l1':['apprendre'],'l2':['배우다'],'conjugable':True}], 'conjugations.json':{'temps':[{'id':8,'classId':1,'nom':'Présent'}],'conjugaisons':[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]},'revision.json':{'categories':[{'id':3,'classId':1,'nom':'Grammaire'}],'fiches':[{'id':4,'classId':1,'titre':'Test','content':'<p>Test</p>'}]}}
+        original={'exclusions.json':[], 'classes.json':[cfg(1,'Coréen'),cfg(2,'Test')], 'vocabulary.json':[{'id':7,'classId':1,'l1':['apprendre'],'l2':['배우다'],'conjugable':True}], 'conjugations.json':{'temps':[{'id':8,'classId':1,'nom':'Présent'}],'conjugaisons':[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]},'revision.json':{'categories':[{'id':3,'classId':1,'nom':'Grammaire'}],'fiches':[{'id':4,'classId':1,'titre':'Test','content':'<p>Test</p>'}]}}
         for name,val in original.items():(data/name).write_text(json.dumps(val,ensure_ascii=False),encoding='utf-8')
         assert json.loads((data/'vocabulary.json').read_text())[0]['conjugable'] is True
         http=server.HTTPServer(('127.0.0.1',0),server.Handler);http.root=root;http.backup_dir=root/'backups';thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start();base=f'http://127.0.0.1:{http.server_port}'
@@ -167,8 +167,67 @@ def main():
             assert next(x for x in change('archive',{'id':newid})['data'] if x['id']==newid)['archived'] is True
             assert next(x for x in change('restore',{'id':newid})['data'] if x['id']==newid)['archived'] is False
             change('delete',{'id':newid,'confirmName':'wrong'},400)
+            # Exclusions use their own file, class scope, optimistic version and rollback.
+            assert request('exclusions',1)['data']==[]
+            v=request('exclusions',1)['version']
+            save('exclusions',1,'exclusion',{'wordId':7,'excluded':True},version=v)
+            assert request('exclusions',1)['data']==[{'classId':1,'wordId':7}]
+            assert request('exclusions',2)['data']==[]
+            save('exclusions',2,'exclusion',{'wordId':7,'excluded':True},400)
+            save('exclusions',1,'exclusion',{'wordId':7,'excluded':False},409,version=v)
+            save('exclusions',1,'exclusion',{'wordId':7,'excluded':False})
+            assert request('exclusions',1)['data']==[]
+            word=request('vocabulary',2)['data'][0];v=request('vocabulary',2)['version'];ev=request('exclusions',2)['version']
+            result=request('vocabulary',2,{'version':v,'exclusionsVersion':ev,'entity':'word','item':{'id':word['id'],'trainingExcluded':True}})
+            assert result['exclusions']==[{'classId':2,'wordId':word['id']}]
+            assert result['data'][0]==word
+            assert 'trainingExcluded' not in result['data'][0]
+            save('exclusions',1,'exclusion',{'wordId':7,'excluded':True})
+            # Tense exclusions can be changed without touching any linked forms, including other classes.
+            original_conj=request('conjugations',1)['data'];other_class=request('conjugations',2)['data']
+            previous_version=request('conjugations',1)['version'];before=(data/'conjugations.json').read_bytes()
+            updated=save('conjugations',1,'tense',{'id':8,'trainingExcluded':True},version=previous_version)
+            assert updated['data']['temps'][0]['trainingExcluded'] is True
+            assert updated['data']['conjugaisons']==original_conj['conjugaisons']
+            assert (root/'backups'/updated['backup']).read_bytes()==before
+            assert request('conjugations',2)['data']==other_class
+            assert save('conjugations',2,'tense',{'id':8,'trainingExcluded':False},400)['errorKey']=='admin.error.missingEntry'
+            assert save('conjugations',1,'tense',{'id':8,'trainingExcluded':False},409,previous_version)['errorKey']=='admin.error.stale'
+            for bad in (None,1,'false',{}):
+                before=(data/'conjugations.json').read_bytes()
+                assert save('conjugations',1,'tense',{'id':8,'trainingExcluded':bad},400)['errorKey']=='admin.error.tenseExclusion'
+                assert (data/'conjugations.json').read_bytes()==before
+            assert save('conjugations',1,'tense',{'id':8,'nom':'Présent renommé'})['data']['temps'][0]['trainingExcluded'] is True
+            updated=save('conjugations',1,'tense',{'id':8,'nom':'Présent','trainingExcluded':False})['data']
+            assert updated['temps'][0]['trainingExcluded'] is False
+            assert updated['conjugaisons']==original_conj['conjugaisons']
+            # Optional groups: create, rename, assign, detach, reject cross-class and stale writes.
+            original_conj=request('conjugations',1)['data']
+            g1=save('conjugations',1,'tenseGroup',{'nom':'Indicatif'})['id']
+            g2=save('conjugations',2,'tenseGroup',{'nom':'Autre classe'})['id']
+            assert request('conjugations',1)['data']['groups']==[{'id':g1,'classId':1,'nom':'Indicatif'}]
+            assert request('conjugations',2)['data']['groups']==[{'id':g2,'classId':2,'nom':'Autre classe'}]
+            for bad,key in [(g2,'admin.error.crossTenseGroup'),(0,'admin.error.tenseGroupRef'),(True,'admin.error.tenseGroupRef'),('1','admin.error.tenseGroupRef')]:
+                before=(data/'conjugations.json').read_bytes()
+                assert save('conjugations',1,'tense',{'id':8,'groupId':bad},400)['errorKey']==key
+                assert (data/'conjugations.json').read_bytes()==before
+            previous=request('conjugations',1)['version']
+            saved=save('conjugations',1,'tense',{'id':8,'groupId':g1})
+            assert saved['data']['temps'][0]['groupId']==g1
+            assert saved['data']['conjugaisons']==original_conj['conjugaisons']
+            assert save('conjugations',1,'tenseGroup',{'id':g1,'nom':'Renommé'},409,previous)['errorKey']=='admin.error.stale'
+            assert save('conjugations',2,'tenseGroup',{'id':g1,'nom':'Intrus'},400)['errorKey']=='admin.error.missingEntry'
+            assert save('conjugations',1,'tenseGroup',{'id':g1,'nom':'Renommé'})['data']['groups'][0]['nom']=='Renommé'
+            before=(data/'conjugations.json').read_bytes()
+            assert save('conjugations',1,'deleteTenseGroup',{'id':g1,'confirmName':'Indicatif'},400)['errorKey']=='admin.error.deleteConfirmation'
+            assert (data/'conjugations.json').read_bytes()==before
+            result=save('conjugations',1,'deleteTenseGroup',{'id':g1,'confirmName':'Renommé'})
+            assert result['data']['groups']==[] and result['data']['temps'][0]['groupId'] is None
+            assert result['data']['conjugaisons']==original_conj['conjugaisons']
+            assert (root/'backups'/result['backup']).read_bytes()==before
+            save('conjugations',2,'tense',{'id':t,'groupId':g2})
             # Deleting class 2 removes all of its dependent resources, preserving class 1.
-            before={k:request(k,1)['data'] for k in ('vocabulary','revision','conjugations')}
+            before={k:request(k,1)['data'] for k in ('vocabulary','revision','conjugations','exclusions')}
             # Inject a failure after the first replace and verify rollback of every file.
             originals={p:p.read_bytes() for p in data.glob('*.json')};replace=server.replace_bytes
             def fail_once(path,payload):
@@ -180,7 +239,8 @@ def main():
             assert all(p.read_bytes()==raw for p,raw in originals.items())
             change('delete',{'id':2,'confirmName':'Test'});assert all(request(k,1)['data']==v for k,v in before.items())
             assert request('vocabulary',2,expect=400)['errorKey']=='admin.error.missingClass'
-            for k in ('vocabulary','revision','conjugations'):assert request(k,newid)['data']==([] if k=='vocabulary' else {'categories':[],'fiches':[]} if k=='revision' else {'temps':[],'conjugaisons':[]})
+            assert all(e['classId']!=2 for e in json.loads((data/'exclusions.json').read_text()))
+            for k in ('vocabulary','revision','conjugations'):assert request(k,newid)['data']==([] if k=='vocabulary' else {'categories':[],'fiches':[]} if k=='revision' else {'groups':[],'temps':[],'conjugaisons':[]})
             change('delete',{'id':newid,'confirmName':'Renamed'})
             change('delete',{'id':1,'confirmName':next(x for x in request('classes')['data'] if x['id']==1)['name']})
             assert request('classes')['data']==[]
