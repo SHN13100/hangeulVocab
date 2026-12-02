@@ -2,17 +2,17 @@
   "temps": [
     {
       "id": 1,
-      "nom": "Présent",
+      "nom": "Présent polie",
       "classId": 1
     },
     {
       "id": 2,
-      "nom": "Passé",
+      "nom": "Passé polie",
       "classId": 1
     },
     {
       "id": 3,
-      "nom": "Futur",
+      "nom": "Futur polie",
       "classId": 1
     }
   ],

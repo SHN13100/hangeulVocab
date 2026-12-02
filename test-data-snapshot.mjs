@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {configureLocale} from './i18n.js';
 import {loadClasses,loadVocabulary,loadClassConjugations,loadClassRevision,usingCachedData} from './data-service.js';
 import {setClass} from './class-context.js';
-import {SNAPSHOT_PATH,DATA_NAMES} from './data-snapshot.js';
+import {SNAPSHOT_PATH,DATA_NAMES,validateSnapshot} from './data-snapshot.js';
 configureLocale('fr',JSON.parse(readFileSync(new URL('./locales/fr.json',import.meta.url))));
 const policy=name=>({name,ignoreCase:true,ignoreAccents:false});
 const dataset={classes:[{id:1,name:'Test',l1:policy('Toto'),l2:policy('Tata'),features:{vocabulary:true,conjugation:true,revision:true}}],vocabulary:[{id:1,classId:1,conjugable:true,l1:['A'],l2:['B']}],conjugations:{temps:[{id:1,classId:1,nom:'Present'}],conjugaisons:[{wordId:1,temps:[{tempsId:1,l1:['a'],l2:['b']}]}]},revision:{categories:[],fiches:[{id:1,classId:1,titre:'T',content:'<p>Text</p>'}]}};
@@ -20,3 +20,8 @@ requests=[];status=404;await assert.rejects(loadClasses);assert.deepEqual(reques
 // An uncontrolled first visit retrieves all four files together.
 requests=[];navigator.serviceWorker.controller=null;await loadClasses();assert.deepEqual(requests,DATA_NAMES.map(n=>`./data/${n}.json`));
 console.log('Data service: complete immutable page snapshot, cache status, fresh reload, 503/404 safety and first visit: OK');
+
+for(const config of [{l1:true,l2:true},{l1:false,l2:true},{l1:false,l2:false}]){dataset.vocabulary[0].selfAssessment=config;assert.equal(validateSnapshot(dataset),dataset);}
+for(const config of [true,null,{}, {l1:true},{l1:true,l2:1},{l1:true,l2:false,extra:true}]){dataset.vocabulary[0].selfAssessment=config;assert.throws(()=>validateSnapshot(dataset),/error.wordSelfAssessment/);}
+delete dataset.vocabulary[0].selfAssessment;assert.equal(validateSnapshot(dataset),dataset);
+console.log('Optional directional self-assessment validation: OK');

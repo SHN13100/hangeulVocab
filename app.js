@@ -17,10 +17,12 @@ const firstResource=()=>RESOURCE_TABS.find(enabledTab);
 const firstMode=()=>hasFeature('vocabulary')?'l1':'conj-l1';
 let persistenceBlocked=false;
 let words=[],stats={},mode='l1',scheduler,current,answered=false,correctCount=0,wrongCount=0;
-let sessions={},result=null,activeTab='dictionary',resumeQuiz=false;
+let sessions={},result=null,revealed=false,activeTab='dictionary',resumeQuiz=false;
 const MODES=['l1','l2','mixed','errors',...CONJ_MODES];
 let conjugationStats={}, conjugationSessions={}, selectedTense=null, quizWords=[], conjugationData=null;
 const isConj=()=>isConjugationMode(mode);
+// Keys identify the prompt side: l1 = L1 → L2, l2 = L2 → L1.
+const selfAssess=()=>!isConj()&&current?.word.selfAssessment?.[current.lang]===true;
 const isErrorMode=(m=mode)=>m==='errors'||m==='conj-errors';
 const quizStats=()=>isConj()?conjugationStats:stats;
 const getAnswers=({word,lang,variant})=>mode==='conj-errors'?scheduler.answers({word,lang,variant}):isConj()?conjugationAnswers(quizWords,word,lang,variant):acceptable(words,word,lang,variant);
@@ -45,6 +47,7 @@ function snapshotSession(){
     current:{id:current.word.id,lang:current.lang,variant:current.variant},
     answer:$('answer').value,
     result,
+    ...(selfAssess()?{revealed}:{}),
     correctCount,wrongCount
   };
   if(isConj())conjugationSessions[sessionKey(mode,selectedTense)]=saved;else sessions[mode]=saved;
@@ -234,7 +237,7 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
   }
   mode=selected;trainingGroup=groupForMode(mode);renderTrainingNavigation();if(mode==='conj-tense')selectedTense=tenseId;document.querySelector(`input[name=mode][value="${mode}"]`).checked=true;
   quizWords=pool;scheduler=makeScheduler();
-  current=null;answered=false;result=null;correctCount=wrongCount=0;
+  current=null;answered=false;result=null;revealed=false;correctCount=wrongCount=0;
   $('setup').hidden=true;$('quiz').hidden=false;$('errors-empty').hidden=true;
   const saved=isErrorMode()?null:getSession();
   if(saved){
@@ -248,7 +251,7 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
       const variant=saved.current.variant;
       if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['l1','l2'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)){
         current={word,lang,variant};
-        result=saved.result;answered=result!==null;
+        result=saved.result;answered=result!==null;revealed=selfAssess()&&!answered&&saved.revealed===true;
         renderQuestion(saved.answer,focus);persist();return true;
       }
     }catch{scheduler=makeScheduler();current=null;correctCount=wrongCount=0;notice(t('backup.invalidSessionShort'));}
@@ -256,7 +259,7 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
   next(focus);return true;
 }
 function next(focus=true){
-  current=scheduler.next(quizStats());answered=false;result=null;
+  current=scheduler.next(quizStats());answered=false;result=null;revealed=false;
   if(!current){
     $('quiz').hidden=true;$('errors-empty').hidden=false;
     $('errors-empty-title').textContent=isConj()?t('training.noConjErrors'):t('training.noWordErrors');
@@ -267,23 +270,30 @@ function next(focus=true){
 }
 function renderQuestion(answer='',focus=true){
   const {word,lang,variant}=current;
+  const manual=selfAssess();
   $('prompt').textContent=variant;$('prompt').lang=languageCode(lang);
-  $('quiz-instruction').textContent=isConj()?(lang==='l1'?t('training.conjugate'):t('training.translateConj')):t('training.translate');
+  $('prompt').className='prompt'+(manual&&variant.length>80?' prompt-long':'');
+  $('quiz-instruction').textContent=manual?t('training.assessmentInstruction'):isConj()?(lang==='l1'?t('training.conjugate'):t('training.translateConj')):t('training.translate');
   $('quiz-tense').hidden=!(isConj()&&lang==='l1');$('quiz-tense').textContent=isConj()?word.tenseName:'';
   const description=$('word-description');
   description.textContent=isConj()&&lang==='l2'?'':word.description?.trim() ?? '';
   description.hidden=!description.textContent;
   $('direction').textContent=(mode==='conj-errors'?t('training.conjErrorsPrefix'):isConj()?t('training.conjPrefix'):mode==='errors'?t('training.errorsPrefix'):'')+directionLabel(lang);
   $('answer-label').textContent=t('training.answerIn',{language:languageName(other(lang))});
-  $('answer').lang=languageCode(other(lang));$('answer').value=answer;
-  $('answer').disabled=answered;$('check').hidden=answered;
+  $('answer').lang=languageCode(other(lang));$('answer').value=manual?'':answer;
+  $('answer-form').hidden=manual;$('answer').disabled=answered||manual;$('check').hidden=answered||manual;
+  $('self-assessment-controls').hidden=!manual||answered;
+  $('reveal-answer').hidden=!manual||revealed||answered;
+  $('self-assessment-revealed').hidden=!manual||!revealed||answered;
+  $('revealed-answer').lang=languageCode(other(lang));
+  $('revealed-answer').textContent=manual&&revealed&&!answered?getAnswers(current).join('\n\n'):'';
   $('feedback').hidden=!answered;$('next').hidden=!answered;
   if(answered){
     const f=$('feedback');f.className='feedback '+(result.correct?'good':'bad');
     f.textContent=(result.correct?t('training.correct'):t('training.incorrect'))+'\n'+getAnswers(current).join(' · ')+'\n'+t('training.errorPoints',{count:score(quizStats(),word.id,lang,variant).errors});
   }
   updateSession();
-  if(focus)(answered?$('next'):$('answer')).focus();
+  if(focus)(answered?$('next'):manual?(revealed?$('assessment-wrong'):$('reveal-answer')):$('answer')).focus();
 }
 function changeMode(){persist();resetQuiz();persist();}
 function reshuffle(){
@@ -291,14 +301,27 @@ function reshuffle(){
   scheduler=makeScheduler();next();
 }
 function check(e){
-  e.preventDefault();if(answered||!current)return;
+  e.preventDefault();if(answered||!current||selfAssess())return;
   const {word,lang,variant}=current;const target=other(lang);
   const answer=normalize($('answer').value,target);if(!answer)return;
   const correct=getAnswers(current).some(v=>normalize(v,target)===answer);
+  recordResult(correct);
+  renderQuestion($('answer').value);persist();
+}
+function revealAnswer(){
+  if(!current||answered||!selfAssess()||revealed)return;
+  revealed=true;renderQuestion();persist();
+}
+function assess(correct){
+  if(!current||answered||!selfAssess()||!revealed)return;
+  recordResult(correct);
+  next();
+}
+function recordResult(correct){
+  const {word,lang,variant}=current;
   if(isConj())conjugationStats=record(conjugationStats,word.id,lang,variant,correct);else stats=record(stats,word.id,lang,variant,correct);
   if(!isErrorMode()){if(correct)correctCount++;else wrongCount++;}
   answered=true;result={correct,points:score(quizStats(),word.id,lang,variant).errors};
-  renderQuestion($('answer').value);persist();
 }
 function updateSession(){const isErrors=isErrorMode();$('normal-session').hidden=isErrors;$('error-session').hidden=!isErrors;if(isErrors){const n=mode==='conj-errors'?scheduler.candidates(conjugationStats).length:errorCandidates(words,stats).length;$('error-session').textContent=plural('training.remaining',n);} $('session-correct').textContent=plural('training.correctCount',correctCount);$('session-wrong').textContent=plural('training.wrongCount',wrongCount);}
 // Each statistics list has its own page, independent of dictionary pagination.
@@ -384,7 +407,7 @@ async function importStats(e){
     show('stats');renderStats();notice(t('backup.imported'));
   }catch(err){notice(t('backup.importFailed',{error:err.message}));}
 }
-function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;const selection=groupForMode(mode)===trainingGroup?mode:trainingGroup==='conjugation'?'conj-l1':'l1';document.querySelector(`input[name=mode][value="${selection}"]`).checked=true;renderTrainingNavigation();refreshTensePicker();}
+function resetQuiz(){$('training-status').hidden=true;scheduler=null;current=null;answered=false;result=null;revealed=false;$('quiz').hidden=true;$('errors-empty').hidden=true;$('setup').hidden=false;const selection=groupForMode(mode)===trainingGroup?mode:trainingGroup==='conjugation'?'conj-l1':'l1';document.querySelector(`input[name=mode][value="${selection}"]`).checked=true;renderTrainingNavigation();refreshTensePicker();}
 function renderLanguageLabels(){
   const name=languageName;
   const forward=name('l1')+' → '+name('l2'),reverse=name('l2')+' → '+name('l1');
@@ -443,5 +466,5 @@ async function init(){try{
   const cls=classes.find(c=>String(c.id)===selected);
   if(!cls){renderClassPicker(classes);if(selected!==null)notice(t('classes.notFound'));return;}
   setClass(cls);STORAGE=progressKey(PROGRESS_BASE,cls.id);
-  configureNavigation();renderLanguageLabels();words=await loadVocabulary();configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>next());$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm(t('backup.confirmReset'))){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);$('navigation-group').hidden=false;configureClassSwitch(classes);appReady=true;}catch(err){notice(t('error.loadData',{error:err.message}));}finally{$('loading').hidden=true;$('ui-language').disabled=!uiReady;refreshPWA();}}
+  configureNavigation();renderLanguageLabels();words=await loadVocabulary();configureConjugations(words);restore();resetQuiz();if(resumeQuiz)await openMode(mode,false);search();document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('search').addEventListener('input',()=>search());$('dictionary-conjugation-retry').addEventListener('click',refreshConjugations);$('dictionary-prev').addEventListener('click',()=>changeDictionaryPage(-1));$('dictionary-next').addEventListener('click',()=>changeDictionaryPage(1));for(const prefix of Object.keys(statsLists)){ $(prefix+'-prev').addEventListener('click',()=>changeStatsPage(prefix,-1)); $(prefix+'-next').addEventListener('click',()=>changeStatsPage(prefix,1)); }$('start').addEventListener('click',start);document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{trainingGroup=groupForMode(selectedMode());renderTrainingNavigation();$('training-status').hidden=true;refreshTensePicker();persist();}));$('change-mode').addEventListener('click',changeMode);$('errors-back').addEventListener('click',changeMode);$('shuffle').addEventListener('click',reshuffle);$('answer').addEventListener('input',persist);$('answer-form').addEventListener('submit',check);$('next').addEventListener('click',()=>{if(current&&answered)next();});$('reveal-answer').addEventListener('click',revealAnswer);$('assessment-wrong').addEventListener('click',()=>assess(false));$('assessment-correct').addEventListener('click',()=>assess(true));$('export').addEventListener('click',exportStats);$('import').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',importStats);$('reset').addEventListener('click',()=>{if(confirm(t('backup.confirmReset'))){stats={};sessions={};conjugationStats={};conjugationSessions={};resetQuiz();persist();renderStats();}});show(activeTab);$('navigation-group').hidden=false;configureClassSwitch(classes);appReady=true;}catch(err){notice(t('error.loadData',{error:err.message}));}finally{$('loading').hidden=true;$('ui-language').disabled=!uiReady;refreshPWA();}}
 init();

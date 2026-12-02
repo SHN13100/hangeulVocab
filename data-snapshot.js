@@ -38,6 +38,7 @@ export function validateSnapshot(data,t=fallback){
     if(!sides.every(s=>Array.isArray(w[s])&&w[s].length&&w[s].every(textOK)))throw Error(t('error.invalidWord'));
     if(!descriptionOK(w))throw Error(t('error.wordDescription',{id:w.id}));
     if(typeof w.conjugable!=='boolean')throw Error(t('error.wordConjugable',{id:w.id}));
+    if(w.selfAssessment!==undefined&&(!objectOK(w.selfAssessment)||Object.keys(w.selfAssessment).length!==2||!sides.every(s=>typeof w.selfAssessment[s]==='boolean')))throw Error(t('error.wordSelfAssessment',{id:w.id}));
     if(!exampleOK(w.exemple))throw Error(t('error.wordExample',{id:w.id}));
   }
   const c=data.conjugations;

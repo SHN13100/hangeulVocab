@@ -288,3 +288,13 @@ header .navigation-group { grid-column:1 / -1; justify-self:center; }
 .pwa-update-actions button:disabled { opacity:.65; cursor:wait; }
 body.pwa-update-visible { padding-bottom:calc(170px + env(safe-area-inset-bottom, 0px)); }
 @media(max-width:600px){.pwa-update{left:10px;right:10px;padding:13px}.pwa-update-actions{width:100%;}.pwa-update-inner{gap:9px}}
+
+/* Self-assessment cards: no typed answer; preserve paragraph layout. */
+.prompt-long{font-size:clamp(20px,4vw,30px);white-space:pre-wrap;text-align:left;line-height:1.45;letter-spacing:normal}
+#reveal-answer{width:100%}
+.assessment-response{border:1px solid var(--line);border-radius:10px;padding:15px;background:var(--accent);overflow-wrap:anywhere}
+.assessment-label{font-size:14px;color:var(--muted);font-weight:650;margin:0 0 8px}
+#revealed-answer{white-space:pre-wrap;line-height:1.55}
+.assessment-question{text-align:center;font-weight:650;margin:18px 0 10px}
+.assessment-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.assessment-actions .assessment-wrong{background:#fbe9e5;color:#8b302b;border:1px solid #eacac4}

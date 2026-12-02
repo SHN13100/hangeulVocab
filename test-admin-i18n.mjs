@@ -10,6 +10,9 @@ for(const m of html.matchAll(/data-i18n(?:-aria-label|-title|-placeholder)?="([^
 for(const m of html.matchAll(/\bplural\('([^']+)'/g)) for(const suffix of ['one','other'])assert.ok(Object.hasOwn(fr,`${m[1]}.${suffix}`));
 for(const cls of ['rule','example','highlight','warning','tip','formula'])assert.ok(Object.hasOwn(fr,'admin.placeholder.'+cls));
 for(const field of ['required','example','forms','exampleOptional']) assert.ok(Object.hasOwn(fr,'admin.field.'+field));
+for(const key of ['add','remove','removeShort']) for(const locale of [fr,en]) assert.ok(Object.hasOwn(locale,'admin.formulations.'+key));
+for(const locale of [fr,en]) {assert.ok(Object.hasOwn(locale,'admin.error.wordDescriptionLength'));for(const status of ['complete','partial','empty'])assert.ok(Object.hasOwn(locale,'admin.conj.status.'+status));assert.ok(Object.hasOwn(locale,'admin.conj.progress'));}
+assert.equal(fr['admin.formulations.add'],'+ Ajouter une autre formulation');
 for(const m of read('./admin-local/server.py').matchAll(/['"](admin\.error\.[A-Za-z]+)['"]/g))assert.ok(Object.hasOwn(fr,m[1]),m[1]);
 configureLocale('en',en,fr);
 assert.equal(t('admin.error.wordTranslations',{id:4,side:'l2'}),'Invalid translations: word 4 (l2).');

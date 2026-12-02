@@ -8,7 +8,16 @@
       "학교"
     ],
     "classId": 1,
-    "conjugable": false
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": true,
+      "l2": true
+    },
+    "description": "",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
   },
   {
     "id": 2,

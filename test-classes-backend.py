@@ -37,6 +37,15 @@ def main():
                         assert 'admin.title' in json.load(response)
                     elif asset=='/i18n.js':assert b'export function t(' in response.read()
                     elif asset=='/app-config.js':assert b'APP_NAME' in response.read()
+            # The HTML must allow the shared same-origin logo to render, not just serve it.
+            with urllib.request.urlopen(base+'/') as response:
+                policy = {part.strip().split()[0]: part.strip().split()[1:]
+                          for part in response.headers['Content-Security-Policy'].split(';') if part.strip()}
+                assert policy['default-src'] == ["'none'"]
+                assert policy['img-src'] == ["'self'"]
+                assert policy['connect-src'] == ["'self'"]
+                assert policy['frame-ancestors'] == ["'none'"]
+                assert b'src="./icons/logo.svg"' in response.read()
             with urllib.request.urlopen(base+'/icons/logo.svg') as response:
                 assert response.status==200
                 assert response.headers.get_content_type()=='image/svg+xml'
@@ -51,7 +60,7 @@ def main():
             assert request('vocabulary',1)['data'][0]['id']==7
             assert save('vocabulary',2,'word',{'id':7,'l1':['Oops']},400)['errorKey']=='admin.error.missingEntry'
             assert save('vocabulary',1,'word',{'id':7,'l1':['Oops']},409,old_version)['errorKey']=='admin.error.stale'
-            t=save('conjugations',2,'tense',{'nom':'Temps test'})['id'];assert t==9
+            t=save('conjugations',2,'tense',{'nom':'Temps test'})['id'];assert server.valid_id(t) and t!=8
             save('conjugations',2,'conjugation',{'wordId':wid,'tempsId':8,'l1':['France'],'l2':['Paris']},400)
             save('conjugations',2,'conjugation',{'wordId':7,'tempsId':t,'l1':['France'],'l2':['Paris']},400)
             save('conjugations',2,'conjugation',{'wordId':wid,'tempsId':t,'l1':['France'],'l2':['Paris']})
@@ -79,6 +88,40 @@ def main():
             assert request('revision',1)['data']['fiches'][0]['description']=='a'*201
             save('revision',1,'sheet',{'id':4,'description':'Raccourcie'})
             assert request('revision',1)['data']['fiches'][0]['description']=='Raccourcie'
+            # Optional two-direction assessment; old vocabulary remains valid.
+            assert 'selfAssessment' not in request('vocabulary',1)['data'][0]
+            assert request('vocabulary',2)['data'][0]['selfAssessment']=={'l1':False,'l2':False}
+            for assessment in ({'l1':True,'l2':True},{'l1':True,'l2':False},{'l1':False,'l2':False}):
+                saved=save('vocabulary',2,'word',{'id':wid,'selfAssessment':assessment})
+                assert saved['data'][0]['selfAssessment']==assessment
+            for assessment in (True,None,{}, {'l1':True}, {'l1':1,'l2':False}, {'l1':False,'l2':False,'extra':True}):
+                before=(data/'vocabulary.json').read_bytes()
+                assert save('vocabulary',2,'word',{'id':wid,'selfAssessment':assessment},400)['errorKey']=='admin.error.wordSelfAssessment'
+                assert (data/'vocabulary.json').read_bytes()==before
+            # Vocabulary description limit and unchanged array/string schema.
+            for description in ('x'*201, '한'*201, '😀'*101):
+                before=(data/'vocabulary.json').read_bytes()
+                error=save('vocabulary',2,'word',{'id':wid,'description':description},400)
+                assert error['errorKey']=='admin.error.wordDescriptionLength' and error['errorParams']=={'max':200}
+                assert (data/'vocabulary.json').read_bytes()==before
+            for description in ('한'*200, '😀'*100, ''):
+                saved=save('vocabulary',2,'word',{'id':wid,'description':description})
+                assert saved['data'][0]['description']==description
+            saved=save('vocabulary',2,'word',{'id':wid,'l1':['France','République française'],'l2':['Paris'],'exemple':{'l1':'Exemple','l2':'Exemple 2'}})['data'][0]
+            assert saved['id']==wid and saved['l1']==['France','République française'] and saved['exemple']['l1']=='Exemple'
+            # One multiline formulation is still one array element; examples stay strings.
+            multiline=['Une notion\navec une deuxième ligne', 'Autre formulation']
+            examples={'l1':'Premier exemple\nDeuxième ligne','l2':'Exemple 2'}
+            saved=save('vocabulary',2,'word',{'id':wid,'l1':multiline,'exemple':examples})['data'][0]
+            assert saved['l1']==multiline and saved['exemple']==examples
+            reloaded=request('vocabulary',2)['data'][0]
+            assert reloaded['l1']==multiline and reloaded['exemple']==examples
+            vocabulary=json.loads((data/'vocabulary.json').read_text());vocabulary[0]['description']='a'*201
+            (data/'vocabulary.json').write_text(json.dumps(vocabulary,ensure_ascii=False),encoding='utf-8')
+            assert request('vocabulary',1)['data'][0]['description']=='a'*201
+            save('vocabulary',2,'word',{'id':wid,'description':'Autre classe'})
+            assert request('vocabulary',1)['data'][0]['description']=='a'*201
+            save('vocabulary',1,'word',{'id':7,'description':'Raccourcie'})
             # Toggling eligibility writes only vocabulary, never linked forms.
             before=(data/'conjugations.json').read_bytes()
             disabled=save('vocabulary',1,'word',{'id':7,'conjugable':False})['data'][0]
@@ -88,6 +131,27 @@ def main():
             enabled=save('vocabulary',1,'word',{'id':7,'conjugable':True})['data'][0]
             assert enabled['conjugable'] is True and 'type' not in enabled
             assert (data/'conjugations.json').read_bytes()==before
+            # Deleting a tense cascades through every word in its class, not through vocabulary or other classes.
+            shared=save('conjugations',1,'tense',{'nom':'À supprimer'})['id']
+            other_word=save('vocabulary',1,'word',{'l1':['manger'],'l2':['먹다'],'conjugable':True})['id']
+            save('conjugations',1,'conjugation',{'wordId':7,'tempsId':shared,'l1':['appris'],'l2':['배웠어요']})
+            save('conjugations',1,'conjugation',{'wordId':other_word,'tempsId':shared,'l1':[],'l2':['먹었어요']})
+            save('vocabulary',1,'word',{'id':other_word,'conjugable':False})
+            before=(data/'conjugations.json').read_bytes();vocab_before=(data/'vocabulary.json').read_bytes()
+            other_class=request('conjugations',2)['data'];old_version=request('conjugations',1)['version']
+            for cid,item,code,key in [(2,{'id':shared,'confirmName':'À supprimer'},400,'admin.error.missingEntry'),(1,{'id':shared,'confirmName':'wrong'},400,'admin.error.deleteConfirmation'),(1,{'id':True,'confirmName':'À supprimer'},400,'admin.error.id')]:
+                assert save('conjugations',cid,'deleteTense',item,code)['errorKey']==key
+                assert (data/'conjugations.json').read_bytes()==before
+            assert save('conjugations',1,'deleteTense',{'id':shared,'confirmName':'À supprimer'},409,'stale')['errorKey']=='admin.error.stale'
+            result=save('conjugations',1,'deleteTense',{'id':shared,'confirmName':'À supprimer'},version=old_version)
+            assert (root/'backups'/result['backup']).read_bytes()==before
+            assert result['data']['temps']==[{'id':8,'classId':1,'nom':'Présent'}]
+            assert result['data']['conjugaisons']==[{'wordId':7,'temps':[{'tempsId':8,'l2':['배워요']}]}]
+            assert request('conjugations',2)['data']==other_class
+            assert (data/'vocabulary.json').read_bytes()==vocab_before
+            assert save('conjugations',1,'deleteTense',{'id':shared,'confirmName':'À supprimer'},400)['errorKey']=='admin.error.missingEntry'
+            replacement=save('conjugations',1,'tense',{'nom':'À supprimer'})['id'];assert replacement not in (shared,8,t)
+            save('conjugations',1,'deleteTense',{'id':replacement,'confirmName':'À supprimer'})
             assert request('vocabulary',None,expect=400)['errorKey']=='admin.error.selectClass'
             # Class administration: blank optional code, no cross-class changes, archive/restore, delete.
             def change(action,item,expect=200,version=None):
