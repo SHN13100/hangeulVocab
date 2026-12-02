@@ -20,6 +20,7 @@ export function validateClasses(data,t=fallback){
   index(data,t('data.classes'),t);
   for(const c of data){
     if(!textOK(c.name)||!descriptionOK(c)||(c.archived!==undefined&&typeof c.archived!=='boolean'))throw Error(t('error.className',{id:c.id}));
+    if(c.conjugationByPronoun!==undefined&&typeof c.conjugationByPronoun!=='boolean')throw Error(t('error.pronounSetting'));
     for(const side of sides){
       const p=c[side];
       if(!objectOK(p)||!textOK(p.name)||typeof p.ignoreCase!=='boolean'||typeof p.ignoreAccents!=='boolean')throw Error(t('error.classSide',{id:c.id,side}));
@@ -31,7 +32,7 @@ export function validateClasses(data,t=fallback){
 }
 export function validateSnapshot(data,t=fallback){
   if(!objectOK(data))throw Error(t('pwa.dataInvalid'));
-  const classes=new Set(validateClasses(data.classes,t).map(c=>c.id));
+  const classes=new Map(validateClasses(data.classes,t).map(c=>[c.id,c]));
   function owned(items,label){const map=index(items,label,t);for(const item of map.values())if(!classes.has(item.classId))throw Error(t('error.unknownClass',{label,id:item.id}));return map;}
   const words=owned(data.vocabulary,t('nav.vocabulary'));
   for(const w of words.values()){
@@ -63,6 +64,7 @@ export function validateSnapshot(data,t=fallback){
     for(const tense of g.temps){
       if(!objectOK(tense)||tenses.get(tense.tempsId)?.classId!==word.classId||ts.has(tense.tempsId))throw Error(t('error.conjTense'));
       if(!sides.every(s=>tense[s]===undefined||(Array.isArray(tense[s])&&tense[s].every(v=>typeof v==='string')))||!exampleOK(tense.exemple))throw Error(t('error.conjEntry',{id:g.wordId}));
+      if(classes.get(word.classId).conjugationByPronoun===true&&(!Array.isArray(tense.l1)||!Array.isArray(tense.l2)||tense.l1.length!==tense.l2.length))throw Error(t('error.pronounPairs'));
       ts.add(tense.tempsId);
     }
   }

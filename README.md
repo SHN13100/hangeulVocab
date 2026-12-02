@@ -41,3 +41,9 @@ Ajouter et publier `data/exclusions.json` (initialement `[]`). L’administratio
 Les temps de conjugaison peuvent également être exclus indépendamment des mots, via « Gérer les temps » depuis l’administration des classes ou du vocabulaire. Le réglage `trainingExcluded` (booléen facultatif, défaut `false`) est enregistré dans `data/conjugations.json`. Les ressources et compteurs historiques restent intacts.
 
 Les groupes de temps facultatifs sont gérés depuis la modale de conjugaison et conservés dans `data/conjugations.json`. Les identifiants des temps et la progression ne changent pas. Voir `CLASSES-ADMIN.md`.
+
+### Conjugaison par pronom
+
+Depuis « Gérer les temps », la case facultative active les associations ligne par ligne pour toute la classe. Les deux tableaux de formes sont conservés ; les chaînes vides gardent leur position. Les questions et les réponses utilisent exclusivement les lignes complètes, avec les réponses ambiguës valides acceptées. L'identité des statistiques ne change pas. Voir `CLASSES-ADMIN.md` pour les précautions lors d'un changement de mode sur des conjugaisons existantes.
+
+Avec les pronoms activés, chaque formulation conjuguée distincte est une question à part entière. La rotation parcourt ces questions sans attendre six questions entre les personnes ; la révision pondérée reste disponible tous les six passages ordinaires. Les sessions v42 sont reprises avec une nouvelle file de rotation, sans effacer les compteurs. Le vocabulaire et les conjugaisons sans pronoms conservent leur planificateur habituel.

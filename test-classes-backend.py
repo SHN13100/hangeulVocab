@@ -226,6 +226,46 @@ def main():
             assert result['data']['conjugaisons']==original_conj['conjugaisons']
             assert (root/'backups'/result['backup']).read_bytes()==before
             save('conjugations',2,'tense',{'id':t,'groupId':g2})
+            # Class-wide pronoun pairing: preserve positional blanks and all existing text.
+            def pronouns(cid,enabled,expect=200,cv=None,version=None):
+                return request('classes',body={'version':version or request('classes')['version'],'conjugationsVersion':cv or request('conjugations',cid)['version'],'entity':'pronouns','item':{'id':cid,'enabled':enabled}},expect=expect)
+            before_other=request('conjugations',2)['data']
+            before_class=(data/'classes.json').read_bytes();before_conj=(data/'conjugations.json').read_bytes()
+            assert pronouns(1,True,409,cv='stale')['errorKey']=='admin.error.stale'
+            assert pronouns(1,'true',400)['errorKey']=='admin.error.pronounSetting'
+            assert pronouns(newid,True,400,cv='unused')['errorKey']=='admin.error.pronounSetting'
+            assert (data/'classes.json').read_bytes()==before_class and (data/'conjugations.json').read_bytes()==before_conj
+            # Existing partial data is padded, never reassigned or truncated.
+            result=pronouns(1,True)
+            assert next(c for c in result['data'] if c['id']==1)['conjugationByPronoun'] is True
+            assert result['conjugations']['conjugaisons'][0]['temps'][0]['l1']==['']
+            assert result['conjugations']['conjugaisons'][0]['temps'][0]['l2']==['배워요']
+            assert request('conjugations',2)['data']==before_other
+            result=save('conjugations',1,'conjugation',{'wordId':7,'tempsId':8,'paired':True,'l1':['Je mange','Tu manges','','','Ils mangent'],'l2':['먹어요','','먹어요','','먹어요']})
+            forms=result['data']['conjugaisons'][0]['temps'][0]
+            assert forms['l1']==['Je mange','Tu manges','','Ils mangent'] and forms['l2']==['먹어요','','먹어요','먹어요']
+            before_conj=(data/'conjugations.json').read_bytes()
+            for left,right,key in [(['a','b'],['x'],'admin.error.pronounPairs'),([''],[''],'admin.error.requiredForm'),([None],['x'],'admin.error.invalidForms')]:
+                assert save('conjugations',1,'conjugation',{'wordId':7,'tempsId':8,'paired':True,'l1':left,'l2':right},400)['errorKey']==key
+                assert (data/'conjugations.json').read_bytes()==before_conj
+            assert save('conjugations',1,'conjugation',{'wordId':7,'tempsId':8,'paired':False,'l1':['a'],'l2':['b']},409)['errorKey']=='admin.error.stale'
+            pronouns(1,False);assert (data/'conjugations.json').read_bytes()==before_conj
+            assert request('conjugations',1)['data']['conjugaisons'][0]['temps'][0]==forms
+            pronouns(1,True);assert (data/'conjugations.json').read_bytes()==before_conj
+            assert request('conjugations',2)['data']==before_other
+            # A second-file failure rolls back conversion, including the class setting.
+            pronouns(1,False)
+            save('conjugations',1,'conjugation',{'wordId':7,'tempsId':8,'paired':False,'l1':['a','b'],'l2':['x']})
+            before_class=(data/'classes.json').read_bytes();before_conj=(data/'conjugations.json').read_bytes();replace=server.replace_bytes
+            def fail_class(path,payload):
+                if path.name=='classes.json':raise OSError('injected failure')
+                return replace(path,payload)
+            server.replace_bytes=fail_class
+            try:pronouns(1,True,400)
+            finally:server.replace_bytes=replace
+            assert (data/'classes.json').read_bytes()==before_class and (data/'conjugations.json').read_bytes()==before_conj
+            pronouns(1,True)
+            assert request('conjugations',1)['data']['conjugaisons'][0]['temps'][0]['l2']==['x','']
             # Deleting class 2 removes all of its dependent resources, preserving class 1.
             before={k:request(k,1)['data'] for k in ('vocabulary','revision','conjugations','exclusions')}
             # Inject a failure after the first replace and verify rollback of every file.

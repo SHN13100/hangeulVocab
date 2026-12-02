@@ -1,5 +1,5 @@
 import {t} from './i18n.js';
-import {normalize,variants,score,keyFor,shuffle} from './engine.js';
+import {normalize,variants,score,keyFor,shuffle,weighted,REVIEW_INTERVAL} from './engine.js';
 export const CONJ_MODES = ['conj-l1','conj-tense','conj-l2','conj-errors'];
 export const isConjugationMode = mode => CONJ_MODES.includes(mode);
 export const directionFor = mode => mode === 'conj-l2' ? 'l2' : 'l1';
@@ -13,11 +13,14 @@ export function tenseLabel(data,id){
 // One stable question group per word and tense; shared between all and filtered L1 modes.
 export function trainingPool(data,mode,tenseId=null) {
   return data.verbes.filter(verb=>!data.excludedWordIds?.has(verb.id)).flatMap(verb=>verb.temps.filter(t=>
-    !data.excludedTenseIds?.has(t.tempsId) && (mode!=='conj-tense'||t.tempsId===tenseId) && t.l1?.length && t.l2?.length
-  ).map(t=>({
-    id:`${verb.id}/${t.tempsId}`,wordId:verb.id,tenseId:t.tempsId,tenseName:tenseLabel(data,t.tempsId),
-    l1:t.l1,l2:t.l2,description:verb.description
-  })));
+    !data.excludedTenseIds?.has(t.tempsId) && (mode!=='conj-tense'||t.tempsId===tenseId)
+  ).flatMap(t=>{
+    const pairs=t.paired?t.l1.map((s,i)=>[s,t.l2[i]]).filter(row=>row.every(s=>typeof s==='string'&&s.trim())):null;
+    const l1=pairs?pairs.map(r=>r[0]):t.l1, l2=pairs?pairs.map(r=>r[1]):t.l2;
+    if(!l1?.length||!l2?.length)return [];
+    return [{id:`${verb.id}/${t.tempsId}`,wordId:verb.id,tenseId:t.tempsId,tenseName:tenseLabel(data,t.tempsId),
+      l1,l2,description:verb.description,...(pairs?{paired:true}:{})}];
+  }));
 }
 export function trainingTenses(data){
   const available=new Set(trainingPool(data,'conj-l1').map(w=>w.tenseId));
@@ -26,7 +29,10 @@ export function trainingTenses(data){
 }
 export function conjugationAnswers(pool,word,lang,variant){
   const prompt=normalize(variant,lang), target=lang==='l1'?'l2':'l1';
-  return [...new Set(pool.filter(w=>(lang==='l2'||w.tenseId===word.tenseId)&&w[lang].some(s=>normalize(s,lang)===prompt)).flatMap(w=>w[target]))];
+  return [...new Set(pool.filter(w=>lang==='l2'||w.tenseId===word.tenseId).flatMap(w=>{
+    if(w.paired)return w[lang].flatMap((s,i)=>normalize(s,lang)===prompt?[w[target][i]]:[]);
+    return w[lang].some(s=>normalize(s,lang)===prompt)?w[target]:[];
+  }))];
 }
 // Do not drop stored counters when the conjugation file is unavailable or has changed.
 export function validateConjugationStats(value={}) {
@@ -45,6 +51,57 @@ export function conjugationErrorRows(data,stats){
     return pool.flatMap(w=>variants(w,lang).map(variant=>({w,lang,variant,...score(stats,w.id,lang,variant)})))
       .filter(x=>x.errors>0).map(x=>({...x,answers:conjugationAnswers(pool,x.w,lang,x.variant)}));
   }).sort((a,b)=>b.errors-a.errors);
+}
+
+// Pronouns are independent forms, not interchangeable vocabulary variants.
+// Rotate exact prompts without the six-question synonym spacing, keeping the
+// original word/tense/direction/form statistical keys and weighted reviews.
+export class PronounScheduler {
+  constructor(words,lang,rng=Math.random){
+    this.lang=lang;this.rng=rng;this.queue=[];this.last=null;this.baseCount=0;
+    this.questions=new Map(words.flatMap(word=>variants(word,lang).map(variant=>{
+      const q={word,lang,variant,kind:'base'};
+      return [keyFor(word.id,lang,variant),q];
+    })));
+  }
+  snapshot(){return {version:3,queue:[...this.queue],last:this.last,baseCount:this.baseCount};}
+  restore(state,current){
+    if(!state||![2,3].includes(state.version)||!Array.isArray(state.queue)||
+       !Number.isInteger(state.baseCount)||state.baseCount<0||state.baseCount>REVIEW_INTERVAL)throw Error(t('error.queue'));
+    this.baseCount=state.baseCount;
+    if(state.version===2){
+      // A v42 session used synonym spacing. Rebuild only the rotation, keeping
+      // its displayed question, answer, counters and statistics in app.js.
+      this.last=current?.lang===this.lang&&typeof current.variant==='string'?keyFor(current.id,current.lang,current.variant):null;
+      if(!this.questions.has(this.last))this.last=null;
+      this.queue=shuffle([...this.questions.keys()].filter(k=>k!==this.last),this.rng);
+      return;
+    }
+    if(state.queue.some(k=>typeof k!=='string')||new Set(state.queue).size!==state.queue.length||
+       !(state.last===null||typeof state.last==='string'))throw Error(t('error.queue'));
+    this.queue=state.queue.filter(k=>this.questions.has(k));
+    this.last=this.questions.has(state.last)?state.last:null;
+  }
+  next(stats){
+    if(!this.questions.size)return null;
+    if(!this.queue.length)this.queue=shuffle([...this.questions.keys()],this.rng);
+    // If a content change left just the previously shown question in the queue,
+    // start a fresh pass instead of repeating it when another prompt exists.
+    if(this.queue.length===1&&this.queue[0]===this.last&&this.questions.size>1)
+      this.queue=shuffle([...this.questions.keys()],this.rng);
+    if(this.baseCount>=REVIEW_INTERVAL){
+      const candidates=[...this.questions].filter(([k])=>k!==this.last&&!(this.queue.length===1&&this.queue[0]===k))
+        .map(([key,q])=>({key,weight:score(stats,q.word.id,q.lang,q.variant).errors})).filter(x=>x.weight>0);
+      if(candidates.length){
+        this.last=weighted(candidates,this.rng).key;this.baseCount=0;
+        return {...this.questions.get(this.last),kind:'review'};
+      }
+    }
+    const i=this.queue.findIndex(k=>k!==this.last);
+    this.last=this.queue.splice(i<0?0:i,1)[0];
+    this.baseCount=Math.min(REVIEW_INTERVAL,this.baseCount+1);
+    return this.questions.get(this.last);
+  }
 }
 
 // Both directions use conjugated forms; keep separate queues for each direction.

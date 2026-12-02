@@ -49,6 +49,9 @@
 .conjugation-label { color: var(--green); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 8px; }
 .conjugation-pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 12px; }
 .conjugation-pair .l2 { font-size: 20px; font-weight: 650; }
+.conjugation-pronoun-pairs { display:grid; gap:0; }
+.conjugation-pronoun-pairs .conjugation-pair { padding:8px 0; overflow-wrap:anywhere; }
+.conjugation-pronoun-pairs .conjugation-pair + .conjugation-pair { border-top:1px solid var(--line); }
 .conjugation-infinitive .conjugation-pair { font-size: 20px; font-weight: 650; }
 .conjugation-infinitive .l2 { color: var(--green); font-size: 24px; }
 .conjugation-infinitive .word-description { margin: 8px 0 0; }

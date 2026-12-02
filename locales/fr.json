@@ -475,5 +475,16 @@
   "admin.conj.deleteGroupNamed": "Supprimer le groupe {name}",
   "admin.conj.renameGroupPrompt": "Nouveau nom du groupe :",
   "admin.conj.newGroupPrompt": "Nom du groupe :",
-  "admin.conj.confirmDeleteGroup": "Supprimer le groupe « {name} » ? Les {count} temps associés seront conservés sans groupe, ainsi que leurs conjugaisons."
+  "admin.conj.confirmDeleteGroup": "Supprimer le groupe « {name} » ? Les {count} temps associés seront conservés sans groupe, ainsi que leurs conjugaisons.",
+  "admin.conj.pronouns": "Activer la conjugaison par pronom",
+  "admin.conj.pronounsHint": "Pour tous les temps de cette classe, les deux langues sont associées ligne par ligne.",
+  "admin.conj.addPronoun": "+ Ajouter un pronom",
+  "admin.conj.removePronoun": "Supprimer cette ligne",
+  "admin.conj.pairedHint": "Écris la forme conjuguée avec son pronom dans chaque colonne. Les lignes incomplètes sont conservées mais ne sont pas proposées à l’entraînement.",
+  "admin.conj.confirmPronounsOn": "Activer les pronoms pour tous les temps de cette classe ? Les formulations existantes seront associées selon leur position actuelle. Vérifie les correspondances après activation. Les valeurs manquantes resteront vides.",
+  "admin.conj.confirmPronounsOff": "Désactiver les pronoms pour tous les temps de cette classe ? Les formulations redeviendront interchangeables pendant l’entraînement. Les données existantes seront conservées.",
+  "admin.error.pronounSetting": "Le réglage des pronoms doit être un booléen et la conjugaison doit être activée.",
+  "admin.error.pronounPairs": "Les deux listes de formes conjuguées doivent avoir la même longueur lorsque les pronoms sont activés.",
+  "error.pronounSetting": "Réglage des pronoms invalide.",
+  "error.pronounPairs": "Les formes conjuguées par pronom doivent être associées ligne par ligne."
 }

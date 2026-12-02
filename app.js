@@ -5,7 +5,7 @@ import {currentClass,setClass,hasFeature,progressKey} from './class-context.js';
 import {loadClasses,loadVocabulary,loadExclusions} from './data-service.js';
 import {languageCode,languageName,directionLabel} from './languages.js';
 import {openRevision} from './revision.js';
-import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,trainingTenses,conjugationAnswers,validateConjugationStats,conjugationErrorRows,ConjugationErrorScheduler} from './conjugation-training.js';
+import {CONJ_MODES,isConjugationMode,directionFor,sessionKey,trainingPool,trainingTenses,conjugationAnswers,validateConjugationStats,conjugationErrorRows,ConjugationErrorScheduler,PronounScheduler} from './conjugation-training.js';
 import {openConjugation, configureConjugations, loadConjugations, searchDictionary, hasConjugations, renderExample, getConjugationData} from './conjugation.js';
 import {normalize,other,variants,score,record,Scheduler,validateStats,acceptable,ErrorScheduler,errorCandidates} from './engine.js';
 const $=id=>document.getElementById(id);
@@ -28,7 +28,7 @@ const isErrorMode=(m=mode)=>m==='errors'||m==='conj-errors';
 const quizStats=()=>isConj()?conjugationStats:stats;
 const getAnswers=({word,lang,variant})=>mode==='conj-errors'?scheduler.answers({word,lang,variant}):isConj()?conjugationAnswers(quizWords,word,lang,variant):acceptable(words,word,lang,variant);
 const getSession=()=>isConj()?conjugationSessions[sessionKey(mode,selectedTense)]:sessions[mode];
-const makeScheduler=()=>mode==='conj-errors'?new ConjugationErrorScheduler(conjugationData):mode==='errors'?new ErrorScheduler(trainingWords):new Scheduler(quizWords,isConj()?directionFor(mode):mode);
+const makeScheduler=()=>mode==='conj-errors'?new ConjugationErrorScheduler(conjugationData):mode==='errors'?new ErrorScheduler(trainingWords):isConj()&&quizWords.some(w=>w.paired)?new PronounScheduler(quizWords,directionFor(mode)):new Scheduler(quizWords,isConj()?directionFor(mode):mode);
 const SAVED_MODES=['l1','l2','mixed'];
 const RESOURCE_TABS=['dictionary','conjugation','revision'];
 const TABS=[...RESOURCE_TABS,'training','stats'];
@@ -49,6 +49,7 @@ function snapshotSession(){
     answer:$('answer').value,
     result,
     ...(selfAssess()?{revealed}:{}),
+    ...(isConj()&&current.word.paired?{pronounPairs:true}:{}),
     correctCount,wrongCount
   };
   if(isConj())conjugationSessions[sessionKey(mode,selectedTense)]=saved;else sessions[mode]=saved;
@@ -248,14 +249,14 @@ async function openMode(selected,focus=true,tenseId=selectedTense){
   const saved=isErrorMode()?null:getSession();
   if(saved){
     try{
-      scheduler.restore(saved.scheduler);
+      scheduler.restore(saved.scheduler,saved.current);
       if(![saved.correctCount,saved.wrongCount].every(n=>Number.isSafeInteger(n)&&n>=0)||typeof saved.answer!=='string')throw Error();
       if(saved.result!==null&&(!saved.result||typeof saved.result.correct!=='boolean'||!Number.isSafeInteger(saved.result.points)||saved.result.points<0))throw Error();
       correctCount=saved.correctCount;wrongCount=saved.wrongCount;
       const word=pool.find(w=>w.id===saved.current.id);
       const lang=saved.current.lang;
       const variant=saved.current.variant;
-      if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['l1','l2'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)){
+      if(word&&(isConj()?lang===directionFor(mode):mode==='mixed'?['l1','l2'].includes(lang):lang===mode)&&variants(word,lang).includes(variant)&&(!isConj()||!saved.result||(saved.pronounPairs===true)===(word.paired===true))){
         current={word,lang,variant};
         result=saved.result;answered=result!==null;revealed=selfAssess()&&!answered&&saved.revealed===true;
         renderQuestion(saved.answer,focus);persist();return true;

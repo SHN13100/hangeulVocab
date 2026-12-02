@@ -475,5 +475,16 @@
   "admin.conj.deleteGroupNamed": "Delete group {name}",
   "admin.conj.renameGroupPrompt": "New group name:",
   "admin.conj.newGroupPrompt": "Group name:",
-  "admin.conj.confirmDeleteGroup": "Delete group “{name}”? Its {count} tenses and their conjugations will be kept without a group."
+  "admin.conj.confirmDeleteGroup": "Delete group “{name}”? Its {count} tenses and their conjugations will be kept without a group.",
+  "admin.conj.pronouns": "Enable conjugation by pronoun",
+  "admin.conj.pronounsHint": "For all tenses in this class, the two languages are paired row by row.",
+  "admin.conj.addPronoun": "+ Add a pronoun",
+  "admin.conj.removePronoun": "Remove this row",
+  "admin.conj.pairedHint": "Enter the conjugated form with its pronoun in each column. Incomplete rows are saved but not offered in training.",
+  "admin.conj.confirmPronounsOn": "Enable pronouns for all tenses in this class? Existing formulations will be paired in their current order. Check the pairs after enabling. Missing values will remain blank.",
+  "admin.conj.confirmPronounsOff": "Disable pronouns for all tenses in this class? Formulations will become interchangeable in training again. Existing data will be preserved.",
+  "admin.error.pronounSetting": "The pronoun setting must be a boolean and conjugation must be enabled.",
+  "admin.error.pronounPairs": "Both conjugated-form lists must have the same length when pronouns are enabled.",
+  "error.pronounSetting": "Invalid pronoun setting.",
+  "error.pronounPairs": "Conjugated forms with pronouns must be paired row by row."
 }

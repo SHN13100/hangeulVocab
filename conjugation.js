@@ -1,6 +1,7 @@
 import {t, plural, rangeLabel} from './i18n.js';
 import {loadClassConjugations} from './data-service.js';
 import {languageCode} from './languages.js';
+import {currentClass} from './class-context.js';
 import {normalizeSearch as normalize} from './engine.js';
 
 const PAGE_SIZE = 10;
@@ -24,7 +25,7 @@ export function validateExample(example) {
     !Array.isArray(example) && languages.every(lang => example[lang] === undefined ||
       typeof example[lang] === 'string'));
 }
-export function validateConjugations(data, words) {
+export function validateConjugations(data, words, paired = currentClass()?.conjugationByPronoun === true) {
   if (!data || !Array.isArray(data.temps) || !Array.isArray(data.conjugaisons)) {
     throw Error(t('error.conjFormat'));
   }
@@ -64,8 +65,15 @@ export function validateConjugations(data, words) {
         throw Error(t('error.conjEntry',{id:entry.wordId}));
       }
       seen.add(tense.tempsId);
-      const l1 = (tense.l1 ?? []).filter(s => s.trim()), l2 = (tense.l2 ?? []).filter(s => s.trim());
-      if(l1.length || l2.length) normalized.push({...tense,l1,l2});
+      const {paired:ignoredPairing,...form}=tense; // Pairing is class configuration, never a per-tense data flag.
+      if(paired){
+        if(!Array.isArray(tense.l1)||!Array.isArray(tense.l2)||tense.l1.length!==tense.l2.length)throw Error(t('error.pronounPairs'));
+        const rows=tense.l1.map((s,i)=>[s,tense.l2[i]]).filter(row=>row.some(s=>s.trim()));
+        if(rows.length)normalized.push({...form,l1:rows.map(r=>r[0]),l2:rows.map(r=>r[1]),paired:true});
+      }else{
+        const l1 = (tense.l1 ?? []).filter(s => s.trim()), l2 = (tense.l2 ?? []).filter(s => s.trim());
+        if(l1.length || l2.length) normalized.push({...form,l1,l2});
+      }
     }
     const word = byId.get(entry.wordId);
     if (word.conjugable === true) joined.push({id: word.id, description: word.description, infinitif: word, temps: normalized});
@@ -78,7 +86,7 @@ function terms(query) {
   return {l1: normalize(text, 'l1'), l2: normalize(text, 'l2')};
 }
 function matches(forms, query) {
-  return languages.some(lang => forms[lang].some(s => normalize(s.replace(/[’‘]/g, "'"), lang).includes(query[lang])));
+  return languages.some(lang => forms[lang].some(s => s.trim() && normalize(s.replace(/[’‘]/g, "'"), lang).includes(query[lang])));
 }
 export function findConjugations(data, query) {
   const q = terms(query);
@@ -137,7 +145,11 @@ function renderVerb(verb, query) {
     if (matched) summary.append(el('span', t('conjugation.match'), 'conjugation-match-label'));
     card.append(summary);
     const content = el('div', '', 'conjugation-tense-content');
-    content.append(pair(tense));
+    if(tense.paired){
+      const rows=el('div','','conjugation-pronoun-pairs');
+      tense.l1.forEach((value,i)=>rows.append(pair({l1:[value.trim()],l2:[tense.l2[i].trim()]})));
+      content.append(rows);
+    }else content.append(pair(tense));
     const examples = renderExample(tense.exemple);
     if (examples) content.append(examples);
     card.append(content);
