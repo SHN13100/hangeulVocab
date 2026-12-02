@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {APP_VERSION} from './version.js';
 import {DATA_NAMES,SNAPSHOT_PATH,validateSnapshot} from './data-snapshot.js';
 const scope='https://example.test/kongbu/',url=p=>new URL(p,scope).href;
@@ -40,7 +41,33 @@ source.classes[0].name='Changed';failPut=true;response=await request(SNAPSHOT_PA
 // Offline shell, navigation with class query, both catalogs, all classes and data are cached.
 offline=true;response=await request(SNAPSHOT_PATH);assert.equal(response.headers.get('X-Kongbu-Cache'),'fallback');assert.deepEqual(await response.json(),committed);
 for(const path of ['./?class=2','./index.html?class=1'])assert.equal(await (await request(path,'navigate')).text(),'shell '+url('index.html'));
-for(const path of ['app.js','style.css','locales/fr.json','locales/en.json'])assert.equal(await (await request(path)).text(),'shell '+url(path));
+for(const path of ['app.js','style.css','locales/fr.json','locales/en.json','icons/logo.svg'])assert.equal(await (await request(path)).text(),'shell '+url(path));
+assert.equal(await (await request('icons/favicon-v2.png')).text(),'shell '+url('icons/favicon-v2.png'));
+// Installed icons use a visual revision independent of the shell version.
+const manifest=JSON.parse(readFileSync(new URL('./manifest.webmanifest',import.meta.url),'utf8'));
+assert.equal(manifest.id,'./');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
+assert.equal(await (await request('manifest.webmanifest')).text(),'shell '+url('manifest.webmanifest'));
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+assert.match(html,/<link rel="manifest" href="\.\/manifest\.webmanifest">/);
+const favicon=html.match(/<link rel="icon" type="image\/png" sizes="64x64" href="([^"]+)">/)[1];
+assert.match(favicon,/^\.\/icons\/favicon-v[1-9]\d*\.png$/);
+const png=readFileSync(new URL(favicon,import.meta.url));
+assert.equal(png.readUInt32BE(16),64);assert.equal(png.readUInt32BE(20),64);
+assert.ok(await cache.match(url(favicon)));
+assert.equal(await (await request(favicon)).text(),'shell '+url(favicon));
+const apple=html.match(/<link rel="apple-touch-icon" href="([^"]+)">/)[1];
+assert.deepEqual(manifest.icons.map(({sizes,purpose})=>({sizes,purpose})),[{sizes:'192x192',purpose:'any'},{sizes:'512x512',purpose:'any'},{sizes:'1024x1024',purpose:'maskable'}]);
+const iconURLs=[apple,...manifest.icons.map(icon=>icon.src)];
+const revisions=new Set();
+for(const iconPath of iconURLs){
+  const icon=new URL(iconPath,scope),revision=icon.searchParams.get('v');
+  assert.match(revision??'',/^[1-9]\d*$/);revisions.add(revision);
+  icon.search='';
+  assert.ok(await cache.match(icon.href));
+  assert.equal(await (await request(iconPath)).text(),'shell '+icon.href);
+}
+assert.equal(revisions.size,1);
+
 assert.deepEqual(await (await request('data/vocabulary.json')).json(),committed.vocabulary);
 assert.equal(request('admin-local/server.py'),undefined);assert.equal(request('app.js','cors','POST'),undefined);
 // A return to connectivity refreshes content without needing a new shell.

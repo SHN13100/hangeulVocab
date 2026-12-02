@@ -338,6 +338,7 @@
   "admin.error.categoryName": "Category name is required.",
   "admin.error.sheetRequired": "Title and content required: note {id}.",
   "admin.error.description": "Invalid description.",
+  "admin.error.sheetDescriptionLength": "The note description must not exceed {max} characters.",
   "admin.error.unknownCategory": "Unknown category.",
   "admin.error.classesArray": "Classes array expected.",
   "admin.error.invalidClass": "Invalid or duplicate class.",

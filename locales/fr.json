@@ -338,6 +338,7 @@
   "admin.error.categoryName": "Nom de catégorie obligatoire.",
   "admin.error.sheetRequired": "Titre et contenu obligatoires : fiche {id}.",
   "admin.error.description": "Description invalide.",
+  "admin.error.sheetDescriptionLength": "La description de la fiche ne doit pas dépasser {max} caractères.",
   "admin.error.unknownCategory": "Catégorie inconnue.",
   "admin.error.classesArray": "Tableau de classes attendu.",
   "admin.error.invalidClass": "Classe invalide ou dupliquée.",

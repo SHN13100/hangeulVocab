@@ -10,7 +10,7 @@ const ASSETS=[
   './index.html','./style.css','./app.js','./engine.js','./i18n.js','./locales/fr.json','./locales/en.json',
   './revision.js','./class-context.js','./data-service.js','./data-snapshot.js','./languages.js',
   './conjugation.js','./conjugation-training.js','./pwa.js','./version.js','./app-config.js','./manifest.webmanifest',
-  './icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'
+  './icons/logo.svg','./icons/favicon-v2.png','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'
 ].map(url);
 const KNOWN=new Set(ASSETS), DATA_PATHS=new Map(DATA_NAMES.map(name=>[url(`./data/${name}.json`),name]));
 const json=(data,fallback=false)=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',[CACHE_HEADER]:fallback?'fallback':'fresh'}});

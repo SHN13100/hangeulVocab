@@ -37,7 +37,11 @@ def main():
                         assert 'admin.title' in json.load(response)
                     elif asset=='/i18n.js':assert b'export function t(' in response.read()
                     elif asset=='/app-config.js':assert b'APP_NAME' in response.read()
-            for forbidden in ('/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js','/legacy-compat.js','/progress-migration.js'):
+            with urllib.request.urlopen(base+'/icons/logo.svg') as response:
+                assert response.status==200
+                assert response.headers.get_content_type()=='image/svg+xml'
+                assert response.read()==(Path(server.HERE).parent/'icons/logo.svg').read_bytes()
+            for forbidden in ('/icons/private.svg','/admin-local/server.py','/data/classes.json','/locales/de.json','/word-policy.js','/legacy-compat.js','/progress-migration.js'):
                 try:urllib.request.urlopen(base+forbidden)
                 except urllib.error.HTTPError as error:assert error.code==404
                 else:raise AssertionError(forbidden)
@@ -57,6 +61,24 @@ def main():
             save('revision',2,'sheet',{'titre':'Test','content':'<p>Test</p>','categoryId':c})
             assert len(request('revision',1)['data']['fiches'])==1
             assert len(list((root/'backups').glob('*.json')))==5
+            # Sheet-only description limit; reject oversized writes without touching data.
+            sheet_id=request('revision',2)['data']['fiches'][0]['id']
+            for description in ('x'*201, '한'*201, '😀'*101):
+                before=(data/'revision.json').read_bytes()
+                error=save('revision',2,'sheet',{'id':sheet_id,'description':description},400)
+                assert error['errorKey']=='admin.error.sheetDescriptionLength' and error['errorParams']=={'max':200}
+                assert (data/'revision.json').read_bytes()==before
+            for description in ('한'*200, '😀'*100, ''):
+                saved=save('revision',2,'sheet',{'id':sheet_id,'description':description})
+                assert saved['data']['fiches'][0]['description']==description
+            # Historical oversized descriptions stay readable and are not truncated.
+            revision=json.loads((data/'revision.json').read_text());revision['fiches'][0]['description']='a'*201
+            (data/'revision.json').write_text(json.dumps(revision,ensure_ascii=False),encoding='utf-8')
+            assert request('revision',1)['data']['fiches'][0]['description']=='a'*201
+            save('revision',2,'category',{'nom':'Autre catégorie'})
+            assert request('revision',1)['data']['fiches'][0]['description']=='a'*201
+            save('revision',1,'sheet',{'id':4,'description':'Raccourcie'})
+            assert request('revision',1)['data']['fiches'][0]['description']=='Raccourcie'
             # Toggling eligibility writes only vocabulary, never linked forms.
             before=(data/'conjugations.json').read_bytes()
             disabled=save('vocabulary',1,'word',{'id':7,'conjugable':False})['data'][0]

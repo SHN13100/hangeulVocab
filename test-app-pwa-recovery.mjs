@@ -9,14 +9,14 @@ class Element extends EventTarget {
 }
 function browser(language){
   const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
-  const document=new EventTarget();document.getElementById=$;document.visibilityState='visible';document.body={classList:{toggle(){}}};document.documentElement={};document.querySelectorAll=()=>[];
+  const document=new EventTarget();document.getElementById=$;document.visibilityState='visible';document.body={classList:{toggle(){}}};document.documentElement={};document.querySelectorAll=()=>[];const favicon={href:'./icons/favicon-v2.png'};document.querySelector=selector=>selector==='link[rel="icon"]'?favicon:null;
   const window=new EventTarget();let reloads=0,registers=0,writes=0,posted=0;
   const location={pathname:'/kongbu/',search:'?class=1',reload:()=>reloads++};window.location=location;
   const sw=new EventTarget(),reg=new EventTarget(),active={state:'activated'},waiting={state:'installed',postMessage(msg){assert.deepEqual(msg,{type:'SKIP_WAITING'});posted++;}};
   sw.controller=active;reg.active=active;reg.waiting=waiting;reg.installing=null;reg.update=async()=>{};sw.register=async()=>{registers++;return reg;};
   Object.assign(globalThis,{document,window,location,localStorage:{getItem:()=>null,setItem:()=>{writes++;}}});
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:true,languages:[language],serviceWorker:sw}});
-  return {$,sw,reg,waiting,activate(){reg.waiting=null;sw.controller=waiting;waiting.state='activated';sw.dispatchEvent(new Event('controllerchange'));},counts:()=>({reloads,registers,writes,posted})};
+  return {$,sw,reg,waiting,favicon,activate(){reg.waiting=null;sw.controller=waiting;waiting.state='activated';sw.dispatchEvent(new Event('controllerchange'));},counts:()=>({reloads,registers,writes,posted})};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const originalError=console.error;console.error=()=>{};
@@ -28,6 +28,7 @@ try{
   assert.equal(b.counts().registers,1);assert.equal(b.$('pwa-update').hidden,false);
   assert.equal(b.$('pwa-update-apply').textContent,'Update');assert.equal(b.$('pwa-update-later').textContent,'Later');
   assert.equal(b.$('app-version').textContent,`Version ${APP_VERSION}`);
+  assert.equal(b.favicon.href,'./icons/favicon-v2.png');
   assert.equal(b.$('pwa-update-message').textContent,'A new version is available.');
   rejectCatalog(Error('Catalog unavailable'));await settle();
   assert.match(b.$('status').textContent,/Unable to load translations/);assert.equal(b.$('ui-language').disabled,true);

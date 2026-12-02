@@ -1,1 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#235b49"/><g transform="translate(96 135) scale(10)" stroke="#fffefa" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21c-4-4-9-5-13-4v-13c5-1 9 0 13 4 4-4 8-5 13-4v13c-4-1-9 0-13 4Z"/><path d="M16 8v13M7 8c2 0 4 1 6 2m6 0c2-1 4-2 6-2"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1120" role="img" aria-label="Kongbu — 공">
+  <defs>
+    <linearGradient id="base" x1="0" y1="1" x2="0.85" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#063b2a"/>
+      <stop offset="1" stop-color="#155139"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="1" x2="0.9" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#518d67"/>
+      <stop offset="1" stop-color="#639773"/>
+    </linearGradient>
+    <linearGradient id="bottom" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#518f65"/>
+      <stop offset="0.55" stop-color="#75ad7e"/>
+      <stop offset="1" stop-color="#80b88a"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0.8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff8e6"/>
+      <stop offset="1" stop-color="#fcf3dc"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="1120" height="1120" rx="294"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1120" height="1120" fill="url(#base)"/>
+    <path d="M0 0 H704 C683 0 674 61 610 103 C520 162 421 157 307 207 C142 280 41 440 0 588 Z" fill="url(#top)"/>
+    <path d="M1120 550 V1120 H363 C443 1018 540 980 655 954 C868 905 1021 795 1092 644 C1107 611 1115 578 1120 550 Z" fill="url(#bottom)"/>
+    <g fill="url(#cream)">
+      <path d="M375 268 H747 C787 268 815 293 811 329 C808 355 800 403 793 428 C788 447 776 458 755 458 H713 C692 458 679 449 684 430 C692 396 698 365 699 354 H375 C343 354 331 335 331 313 C331 287 347 268 375 268 Z"/>
+      <path d="M513 405 H562 Q593 405 593 433 V477 H830 C857 477 873 496 873 525 C873 552 858 574 830 574 H295 C267 574 251 555 251 526 C251 497 267 477 295 477 H483 V433 Q483 405 513 405 Z"/>
+      <path fill-rule="evenodd" d="M552 594 C691 594 787 655 787 738 C787 824 686 886 552 886 C415 886 319 826 319 738 C319 653 416 594 552 594 Z M552 674 C486 674 441 700 441 737 C441 775 489 798 552 798 C616 798 664 774 664 737 C664 699 616 674 552 674 Z"/>
+    </g>
+  </g>
+</svg>
