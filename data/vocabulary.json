@@ -537,5 +537,252 @@
     ],
     "classId": 1,
     "conjugable": true
+  },
+  {
+    "id": 43,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "week-end"
+    ],
+    "l2": [
+      "주말"
+    ],
+    "description": "",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 44,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "seul",
+      "soi-même",
+      "solitairement"
+    ],
+    "l2": [
+      "혼자"
+    ],
+    "description": "",
+    "exemple": {
+      "l1": "je vis seul",
+      "l2": "저는 혼자 살아요"
+    }
+  },
+  {
+    "id": 45,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "grasse matinée",
+      "réveil tardif"
+    ],
+    "l2": [
+      "늦잠"
+    ],
+    "description": "Expression : faire la grasse matinée > 늦잠을 자요",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 46,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "midi"
+    ],
+    "l2": [
+      "정오"
+    ],
+    "description": "On utilise pas les minutes avec ce mot",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 47,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "minuit"
+    ],
+    "l2": [
+      "자정"
+    ],
+    "description": "On ne mets pas les minutes avec ce mot",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 48,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "déjeuner",
+      "midi",
+      "repas du midi"
+    ],
+    "l2": [
+      "점심"
+    ],
+    "description": "pour parler du du repas du midi ou de l'heure où l'on mange le 2eme repas de la journée",
+    "exemple": {
+      "l1": "je déjeune",
+      "l2": "점심을 먹어요"
+    }
+  },
+  {
+    "id": 49,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "le soir"
+    ],
+    "l2": [
+      "저녁"
+    ],
+    "description": "de 18h à 21h59",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 50,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "le matin"
+    ],
+    "l2": [
+      "아침",
+      "오전"
+    ],
+    "description": "de 5h à 11h59",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 51,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "l'après-midi"
+    ],
+    "l2": [
+      "낮",
+      "오후"
+    ],
+    "description": "de 12h01 à 17h59",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 52,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "la nuit"
+    ],
+    "l2": [
+      "밤"
+    ],
+    "description": "de 22h à minuit",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 53,
+    "classId": 1,
+    "conjugable": false,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "l'aube"
+    ],
+    "l2": [
+      "새벽"
+    ],
+    "description": "de 00h01 à 4h59",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
+  },
+  {
+    "id": 54,
+    "classId": 1,
+    "conjugable": true,
+    "selfAssessment": {
+      "l1": false,
+      "l2": false
+    },
+    "l1": [
+      "être"
+    ],
+    "l2": [
+      "이다"
+    ],
+    "description": "Pour identifier ou définir quelque chose ou quelqu'un. Il s'attache directement à un nom et change ça forme conjugué si le nom se termine par une consonne ou une voyelle",
+    "exemple": {
+      "l1": "",
+      "l2": ""
+    }
   }
 ]

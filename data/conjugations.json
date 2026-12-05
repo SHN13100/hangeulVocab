@@ -9,12 +9,21 @@
     {
       "id": 2,
       "nom": "Passé polie",
-      "classId": 1
+      "classId": 1,
+      "groupId": 2111719268038307
     },
     {
       "id": 3,
       "nom": "Futur polie",
-      "classId": 1
+      "classId": 1,
+      "groupId": 7441528720304760
+    },
+    {
+      "id": 5656854863021528,
+      "classId": 1,
+      "nom": "Présent courant",
+      "groupId": 608941566616553,
+      "trainingExcluded": true
     }
   ],
   "conjugaisons": [
@@ -150,6 +159,19 @@
           "l2": [
             "걸을 거예요"
           ]
+        },
+        {
+          "tempsId": 5656854863021528,
+          "l1": [
+            "je marche"
+          ],
+          "l2": [
+            "걸어"
+          ],
+          "exemple": {
+            "l1": "",
+            "l2": ""
+          }
         }
       ]
     },
@@ -243,6 +265,53 @@
           ]
         }
       ]
+    },
+    {
+      "wordId": 54,
+      "temps": [
+        {
+          "tempsId": 1,
+          "l1": [
+            "suis",
+            "est"
+          ],
+          "l2": [
+            "이에요",
+            "예요"
+          ],
+          "exemple": {
+            "l1": "c'est une pomme",
+            "l2": "사과예요"
+          }
+        },
+        {
+          "tempsId": 3,
+          "l1": [
+            "sera"
+          ],
+          "l2": [
+            "일 거예요"
+          ],
+          "exemple": {
+            "l1": "",
+            "l2": ""
+          }
+        },
+        {
+          "tempsId": 2,
+          "l1": [
+            "était"
+          ],
+          "l2": [
+            "이었어요",
+            "옜어요"
+          ],
+          "exemple": {
+            "l1": "",
+            "l2": ""
+          }
+        }
+      ]
     }
   ],
   "groups": [
@@ -250,6 +319,16 @@
       "id": 608941566616553,
       "classId": 1,
       "nom": "Présent"
+    },
+    {
+      "id": 7441528720304760,
+      "classId": 1,
+      "nom": "Futur"
+    },
+    {
+      "id": 2111719268038307,
+      "classId": 1,
+      "nom": "Passé"
     }
   ]
 }
